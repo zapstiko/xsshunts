@@ -25,6 +25,7 @@ XSSHuntS is an automated multi-vector XSS scanner and auditor written in Go. It 
 - **CLI** — full flag set (`-u`, `--scan`, `-m`, `-p`, `-d`, `-c`, `-H`, `--crawl`, `--show-*`, …)
 - **CSP analysis & bypass** — detects enforced/report-only CSP (headers + meta), flags weaknesses, lists applicable bypass techniques, and actively tests dialog-confirmed bypasses such as nonce reuse, `data:` scripts, AngularJS CDN gadgets and inline execution (`--scan csp`, `--show-csp`)
 - **Burp Suite request import** — scan raw HTTP requests exported from Burp Suite (`-r request.txt`), reusing their headers, cookies, query parameters and urlencoded form fields
+- **Bypass payload set** — public X/Twitter & GitHub disclosures: SMIL `animate`/`discard`/`set`, CSS animation events, `iframe srcdoc`, `details`/`marquee`/`autofocus` events, SVG entity scripts, JS unicode escapes, `onafterscriptexecute`, video/audio sources, Brutelogic & 0xsobky universal polyglots, mXSS (`noscript`/`style`)
 - **Resilient setup** — if Playwright's download CDN is blocked, xsshunts bootstraps its driver from the npm registry and automatically uses an installed Chrome/Edge/Chromium, with fast launch timeouts instead of long hangs
 - **Two engines in one repo** — the main Playwright engine plus an experimental Chromium-only `chromedp` engine (`cmd/xsshunts-chromedp`)
 
@@ -372,6 +373,22 @@ Output & Reporting Options:
 Payloads are tested only against GET/DOM parameters and are reported solely when a real dialog fires, so CSP bypass findings are verified, not speculative.
 
 References: [HackTricks CSP Bypass](https://book.hacktricks.wiki/en/pentesting-web/content-security-policy-csp-bypass/index.html), [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings), [JSONBee](https://github.com/zigoo0/JSONBee), [PortSwigger CSP policy injection](https://portswigger.net/research/bypassing-csp-with-policy-injection), [AngularJS CDN CSP bypass](https://blog.huli.tw/2022/09/01/en/angularjs-csp-bypass-cdnjs/), [Google CSP Evaluator](https://csp-evaluator.withgoogle.com/).
+
+---
+
+## Payload Sources
+
+The XSS payload set (`--show-payloads`) includes publicly disclosed vectors from X/Twitter researchers and GitHub projects:
+
+- **Brutelogic** (Rodolfo Assis) — SMIL `animate`/`set` vectors, universal polyglot ([brutelogic.com.ar](https://brutelogic.com.ar/))
+- **0xsobky** — universal `jaVasCript` polyglot (public gist)
+- **Gareth Heyes / PortSwigger** — [XSS cheat sheet](https://portswigger.net/web-security/cross-site-scripting/cheat-sheet), mXSS research
+- **PayloadsAllTheThings** — [XSS injection payloads](https://github.com/swisskyrepo/PayloadsAllTheThings)
+- **HackTricks** — [XSS & CSP payloads](https://book.hacktricks.wiki/)
+- **DOMPurify mXSS advisories** — `noscript`/`style` mutation vectors
+- **JSONBee** — JSONP endpoints for CSP bypass
+
+Use `xsshunts --show-payloads` to list every vector.
 
 ---
 
