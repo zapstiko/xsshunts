@@ -8,6 +8,7 @@ const (
 	App         = "XSSHuntS"
 	Description = "An Automatic XSS Scanner"
 	Author      = "zapstiko"
+	Developer   = "Developer - Abu Raihan Biswas (zapstiko)"
 	GitHub      = "https://github.com/zapstiko/xsshunts"
 )
 

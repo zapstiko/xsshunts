@@ -67,7 +67,7 @@ func (l *Logger) PrintBanner() {
 	}
 	fmt.Println()
 	fmt.Printf("%s%s%s - %s%s\n", PureWhite, indentSub, appmeta.App, appmeta.Description, Reset)
-	fmt.Printf("%s%screated by %s%s\n", PureWhite, indentSub, appmeta.Author, Reset)
+	fmt.Printf("%s%s%s%s\n", PureWhite, indentSub, appmeta.Developer, Reset)
 	fmt.Printf("%s%sgithub.com/zapstiko/xsshunts%s\n", PureWhite, indentSub, Reset)
 	fmt.Println()
 }
