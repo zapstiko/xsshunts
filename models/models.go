@@ -117,6 +117,7 @@ type ScanConfig struct {
 	Cookies             []CookieEntry
 	CookieString        string
 	UserAgent           string
+	AutoSpeed           bool
 	Threads             int
 	Crawl               bool
 	Depth               int
@@ -167,6 +168,14 @@ func (c *ScanConfig) DoubleDelays() (oldMin, oldMax, newMin, newMax int) {
 	}
 	c.DelayMin, c.DelayMax = newMin, newMax
 	return
+}
+
+// SetDelays replaces the delay window.
+func (c *ScanConfig) SetDelays(min, max int) {
+	c.delayMu.Lock()
+	defer c.delayMu.Unlock()
+	c.DelayMin = min
+	c.DelayMax = max
 }
 
 // HasModule reports whether a scan module is enabled.

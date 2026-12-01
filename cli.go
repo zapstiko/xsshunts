@@ -51,6 +51,7 @@ type cliOptions struct {
 	DelayMin        int
 	DelayMax        int
 	Threads         int
+	AutoSpeed       bool
 	Scan            string
 	Wordlist        string
 	Mining          bool
@@ -70,6 +71,7 @@ type cliOptions struct {
 	ShowParams      bool
 	ShowHeaders     bool
 	ShowCSP         bool
+	ShowWAF         bool
 	Output          string
 	Silent          bool
 	Verbose         bool
@@ -106,6 +108,7 @@ func buildFlagSet() (*flag.FlagSet, *cliOptions) {
 	fs.IntVar(&o.Threads, "t", 1, "concurrency")
 	fs.IntVar(&o.Threads, "threads", 1, "concurrency")
 	fs.IntVar(&o.Threads, "concurrency", 1, "concurrency")
+	fs.BoolVar(&o.AutoSpeed, "auto-speed", false, "probe target first and automatically reduce delays when safe")
 
 	fs.StringVar(&o.Scan, "scan", "get,post", "scan modules")
 	fs.StringVar(&o.Wordlist, "w", "", "wordlist file")
@@ -153,6 +156,7 @@ func buildFlagSet() (*flag.FlagSet, *cliOptions) {
 	fs.BoolVar(&o.ShowParams, "show-parameters", false, "show built-in params")
 	fs.BoolVar(&o.ShowHeaders, "show-headers", false, "show built-in headers")
 	fs.BoolVar(&o.ShowCSP, "show-csp", false, "show CSP bypass techniques")
+	fs.BoolVar(&o.ShowWAF, "show-waf", false, "show WAF bypass techniques")
 
 	fs.StringVar(&o.Output, "o", "", "JSON report path")
 	fs.StringVar(&o.Output, "output", "", "JSON report path")
@@ -199,9 +203,10 @@ Browser & Engine Options:
   --delay-min MS                Minimum request delay in ms (default: 3000)
   --delay-max MS                Maximum request delay in ms (default: 5000)
   -t, --threads, --concurrency  Number of concurrent browser tabs/workers (1-5, default: 1)
+  --auto-speed                  Probe target latency first and automatically raise scan speed
 
 Scan Scope Options:
-  --scan MODULES                Modules: get, post, path, fragment, header, csp, all (default: get,post)
+  --scan MODULES                Modules: get, post, path, fragment, header, csp, waf, all (default: get,post)
   -w, --wordlist FILE           Custom parameter wordlist file to probe
   -m, --mining                  Perform parameter mining and reflection analysis only
   -p, --param PARAMS            Parameters to test (e.g. 'p:js,q:html' or 'name')
@@ -224,6 +229,7 @@ Information Options:
   --show-params                 Show all built-in known parameters and exit
   --show-headers                Show all built-in target HTTP headers and exit
   --show-csp                    Show the built-in CSP bypass technique knowledge base and exit
+  --show-waf                    Show the built-in WAF bypass technique knowledge base and exit
 
 Update Options:
   --update                      Update xsshunts to the latest GitHub release and exit
@@ -568,6 +574,7 @@ func run() int {
 		cfg.Cookies = targetCookies
 		cfg.CookieString = cookieHeader
 		cfg.UserAgent = targetUserAgent
+		cfg.AutoSpeed = opts.AutoSpeed
 		cfg.Threads = threads
 		cfg.Crawl = opts.Crawl
 		cfg.Depth = depth
@@ -798,6 +805,29 @@ func handleShowOptions(opts *cliOptions) bool {
 			}
 		}
 	}
+	if opts.ShowWAF {
+		handled = true
+		techniques := detection.GenericBypassTechniques()
+		fmt.Printf("WAF bypass knowledge base: %d generic techniques + per-WAF sets for:\n", len(techniques))
+		names := detection.WAFBypassNames()
+		fmt.Println(strings.Join(names, ", "))
+		fmt.Println("\n=== Generic evasion techniques ===")
+		for _, technique := range techniques {
+			fmt.Printf("\n[%s] %s\n%s\n", technique.Key, technique.Name, technique.Description)
+			for _, payload := range technique.Payloads {
+				fmt.Printf("  payload: %s\n", payload)
+			}
+		}
+		for _, name := range names {
+			fmt.Printf("\n=== %s ===\n", name)
+			for _, technique := range detection.WAFBypassTechniques(name) {
+				fmt.Printf("\n[%s] %s\n%s\n", technique.Key, technique.Name, technique.Description)
+				for _, payload := range technique.Payloads {
+					fmt.Printf("  payload: %s\n", payload)
+				}
+			}
+		}
+	}
 	if opts.ShowParams {
 		handled = true
 		seen := map[string]bool{}
@@ -913,10 +943,10 @@ func parseScanModules(scanStr string) map[string]bool {
 	}
 	for _, t := range tokens {
 		if t == "all" {
-			return map[string]bool{"get": true, "post": true, "path": true, "fragment": true, "header": true, "csp": true}
+			return map[string]bool{"get": true, "post": true, "path": true, "fragment": true, "header": true, "csp": true, "waf": true}
 		}
 	}
-	valid := map[string]bool{"get": true, "post": true, "path": true, "fragment": true, "header": true, "csp": true}
+	valid := map[string]bool{"get": true, "post": true, "path": true, "fragment": true, "header": true, "csp": true, "waf": true}
 	selected := map[string]bool{}
 	for _, tok := range tokens {
 		switch {
@@ -932,6 +962,8 @@ func parseScanModules(scanStr string) map[string]bool {
 			selected["header"] = true
 		case tok == "csp" || tok == "csp-bypass" || tok == "content-security-policy":
 			selected["csp"] = true
+		case tok == "waf" || tok == "waf-bypass":
+			selected["waf"] = true
 		}
 	}
 	if len(selected) == 0 {

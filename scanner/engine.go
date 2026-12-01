@@ -12,6 +12,7 @@ import (
 	"github.com/zapstiko/xsshunts/logger"
 	"github.com/zapstiko/xsshunts/models"
 	"github.com/zapstiko/xsshunts/modules"
+	"github.com/zapstiko/xsshunts/speed"
 	"github.com/zapstiko/xsshunts/utils"
 )
 
@@ -100,12 +101,28 @@ func (e *Engine) Run() ([]*models.XSSFinding, []*models.Parameter) {
 		log.Info("mining mode active: parameter discovery and reflection analysis only")
 	}
 	var mods []string
-	for _, m := range []string{"get", "post", "path", "fragment", "header", "csp"} {
+	for _, m := range []string{"get", "post", "path", "fragment", "header", "csp", "waf"} {
 		if cfg.HasModule(m) {
 			mods = append(mods, m)
 		}
 	}
 	log.Debug("scan scope modules: " + strings.Join(mods, ", "))
+
+	if cfg.AutoSpeed {
+		log.Info("auto-speed: probing target latency before scanning...")
+		if result, probeErr := speed.Probe(cfg.TargetURL, 2); probeErr != nil {
+			log.Warning("auto-speed: probe failed: " + probeErr.Error())
+		} else {
+			oldMin, oldMax := cfg.GetDelays()
+			newMin, newMax := speed.AdjustDelays(result.LatencyMS, oldMin, oldMax)
+			if newMin == oldMin && newMax == oldMax {
+				log.Info(fmt.Sprintf("auto-speed: target latency %.0fms; keeping delays %d-%dms", result.LatencyMS, oldMin, oldMax))
+			} else {
+				cfg.SetDelays(newMin, newMax)
+				log.Info(fmt.Sprintf("auto-speed: target latency %.0fms; scanning speed increased (delays %d-%dms, was %d-%dms)", result.LatencyMS, newMin, newMax, oldMin, oldMax))
+			}
+		}
+	}
 
 	if e.OwnBrowser {
 		log.Debug(fmt.Sprintf("launching %s browser instance...", cfg.BrowserType))
@@ -232,6 +249,13 @@ func (e *Engine) Run() ([]*models.XSSFinding, []*models.Parameter) {
 			findings := modules.RunCSPAnalysis(sess, parameters, cfg, log, e.WAF)
 			allFindings = append(allFindings, findings...)
 			log.Debug(fmt.Sprintf("CSP analysis complete: %d finding(s)", len(findings)))
+		}
+
+		if cfg.HasModule("waf") {
+			log.Debug("beginning WAF bypass analysis...")
+			findings := modules.RunWAFBypass(sess, parameters, cfg, log, e.WAF)
+			allFindings = append(allFindings, findings...)
+			log.Debug(fmt.Sprintf("WAF bypass analysis complete: %d finding(s)", len(findings)))
 		}
 
 		if cfg.HasModule("path") {

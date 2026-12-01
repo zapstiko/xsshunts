@@ -23,6 +23,8 @@ XSSHuntS is an automated multi-vector XSS scanner and auditor written in Go. It 
 - **Reports** — console summary and JSON export with raw HTTP request blocks, confidence scores and PoCs
 - **Self-update** — `--update` checks GitHub, downloads the latest release, verifies its SHA-256 checksum and replaces the running binary
 - **CLI** — full flag set (`-u`, `--scan`, `-m`, `-p`, `-d`, `-c`, `-H`, `--crawl`, `--show-*`, …)
+- **WAF detection & bypass** — identifies Cloudflare, AWS WAF/CloudFront, Akamai, Imperva/Incapsula, F5 BIG-IP, Azure WAF/Front Door, Fastly SigSci, Radware, Barracuda, Citrix NetScaler, FortiWeb, Cloudbric, DataDome, Kasada, HUMAN (PerimeterX), ModSecurity, Wordfence, Sucuri and generic WAFs; applies documented evasion techniques (SMIL events, case/junk-whitespace mixing, comment/unicode/entity encoding, tag splitting, HPP, double-encoding, polyglots) plus dynamically generated variants, dialog-confirmed (`--scan waf`, `--show-waf`)
+- **Auto-speed** — a first-check latency probe automatically raises scan speed on fast targets (100ms floor); WAF/rate-limit auto-throttling still protects against blocking (`--auto-speed`)
 - **CSP analysis & bypass** — detects enforced/report-only CSP (headers + meta), flags weaknesses, lists applicable bypass techniques, and actively tests dialog-confirmed bypasses such as nonce reuse, `data:` scripts, AngularJS CDN gadgets and inline execution (`--scan csp`, `--show-csp`)
 - **Burp Suite request import** — scan raw HTTP requests exported from Burp Suite (`-r request.txt`), reusing their headers, cookies, query parameters and urlencoded form fields
 - **Bypass payload set** — public X/Twitter & GitHub disclosures: SMIL `animate`/`discard`/`set`, CSS animation events, `iframe srcdoc`, `details`/`marquee`/`autofocus` events, SVG entity scripts, JS unicode escapes, `onafterscriptexecute`, video/audio sources, Brutelogic & 0xsobky universal polyglots, mXSS (`noscript`/`style`)
@@ -51,6 +53,7 @@ XSSHuntS is an automated multi-vector XSS scanner and auditor written in Go. It 
 | **5** | `modules/fragment.go` | **Fragment-Based XSS**: tests URL hash fragments (`#payload`) against SPA routers and DOM sinks. |
 | **6** | `modules/headers.go` | **Header-Based XSS**: injects payloads into HTTP request headers (`User-Agent`, `Referer`, `Origin`, `Cookie`, `X-Forwarded-*`, …). |
 | **CSP** | `modules/csp.go` | **CSP Analysis & Bypass** (optional, `--scan csp` or `all`): parses policies, reports weaknesses/techniques, and tests nonce reuse, `data:` scripts, AngularJS CDN gadgets and inline payloads with dialog confirmation. |
+| **WAF** | `modules/wafbypass.go` | **WAF Detection & Bypass** (optional, `--scan waf` or `all`): detects the WAF fingerprint and applies documented evasion techniques plus dynamically generated payload variants, confirmed via dialog interception. |
 
 ---
 
@@ -224,13 +227,36 @@ xsshunts --show-csp
 
 CSP analysis understands enforced and Report-Only policies from headers and `<meta http-equiv>` tags, then evaluates `script-src`/`default-src`, nonces, `'strict-dynamic'`, wildcards, `data:`, `base-uri`, `object-src`, `form-action`, Trusted Types and third-party allowlists. Active bypass payloads are only recorded when a browser dialog confirms execution.
 
-### 16. Inspect the built-in knowledge bases
+### 16. WAF detection & bypass
+
+```bash
+# The WAF is detected automatically during the scan; documented techniques
+# and dynamically generated evasion variants are then tested.
+xsshunts -u "https://target.com/app?q=test" --scan waf
+
+# Included in a full audit, plus print the WAF bypass knowledge base
+xsshunts -u "https://target.com/app?q=test" --scan all
+xsshunts --show-waf
+```
+
+### 17. Auto-speed
+
+```bash
+# Probe target latency first; delays are reduced automatically when safe
+xsshunts -u "https://target.com/app?q=test" --auto-speed --scan all
+
+# Combine with concurrency
+xsshunts -u "https://target.com" --auto-speed -t 3 --scan get,post
+```
+
+### 18. Inspect the built-in knowledge bases
 
 ```bash
 xsshunts --show-payloads
 xsshunts --show-params
 xsshunts --show-headers
 xsshunts --show-csp
+xsshunts --show-waf
 ```
 
 ---
@@ -253,9 +279,10 @@ Browser & Engine Options:
   --delay-min MS                  Minimum request delay in ms (default: 3000)
   --delay-max MS                  Maximum request delay in ms (default: 5000)
   -t, --threads, --concurrency N  Concurrent browser workers (1-5, default: 1)
+  --auto-speed                    Probe target latency first and automatically raise scan speed
 
 Scan Scope Options:
-  --scan MODULES                  get, post, path, fragment, header, csp, or all (default: get,post)
+  --scan MODULES                  get, post, path, fragment, header, csp, waf, or all (default: get,post)
   -w, --wordlist FILE             Custom parameter wordlist file to probe
   -m, --mining                    Parameter mining and reflection analysis only
   -p, --param PARAMS              Parameters to test (e.g. 'p:js,q:html' or 'name')
@@ -278,6 +305,7 @@ Information Options:
   --show-params                   Show all built-in known parameters and exit
   --show-headers                  Show all built-in target HTTP headers and exit
   --show-csp                      Show the built-in CSP bypass technique knowledge base and exit
+  --show-waf                      Show the built-in WAF bypass technique knowledge base and exit
 
 Update Options:
   --update                        Update xsshunts to the latest GitHub release and exit
@@ -305,6 +333,7 @@ Output & Reporting Options:
 ├── csp/                    CSP parser, policy analysis, bypass knowledge base
 ├── crawler/                BFS spider and dedup signatures
 ├── detection/              Reflection, context, matrix, confidence, WAF engines
+│                           (19 WAF fingerprints + per-WAF bypass KB + evasion generator)
 ├── logger/                 Console rendering
 ├── models/                 Parameters, reflections, findings, scan config
 ├── modules/                7 pipeline modules (mining → headers)
@@ -389,6 +418,23 @@ The XSS payload set (`--show-payloads`) includes publicly disclosed vectors from
 - **JSONBee** — JSONP endpoints for CSP bypass
 
 Use `xsshunts --show-payloads` to list every vector.
+
+---
+
+## WAF Bypass Techniques
+
+When `--scan waf` (or `all`) is enabled, xsshunts detects the WAF fingerprint during scanning and applies the documented evasion set for that product, plus dynamically generated variants of the base alert(1) vectors (case mixing, whitespace junk, JS comments, entity-encoded parens, unicode escapes, tag splitting, double URL-encoding). Payloads are injected into GET/DOM parameters and only recorded when a dialog confirms execution behind the detected WAF.
+
+Supported fingerprints: Cloudflare, AWS WAF/CloudFront, Akamai, Imperva/Incapsula, F5 BIG-IP, Azure WAF/Front Door, Fastly (SigSci), Radware AppWall, DataDome, Kasada, HUMAN (PerimeterX), Cloudbric, Barracuda, Citrix NetScaler, FortiWeb, ModSecurity, Wordfence, Sucuri, plus generic WAFs and rate limiters.
+
+Highlight techniques:
+- SMIL timing events (`animate`/`discard`/`set`) and SMIL `href` rewriting with click
+- Slash-separated `href` with case-mixed scheme (Akamai-style)
+- Tag splitting (`<<script>`), junk whitespace, JS comments, entity parens, unicode identifiers
+- Double URL-encoding, HTTP Parameter Pollution, oversized body inspection bypass (AWS WAF), multipart boundary confusion
+- Bot-mitigation (DataDome/Kasada/PerimeterX) passes with a real Chrome browser
+
+References: [Awesome-WAF](https://github.com/0xInfection/Awesome-WAF), [wafw00f](https://github.com/EnableSecurity/wafw00f), [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings), [HackTricks](https://book.hacktricks.wiki/), [PortSwigger XSS cheat sheet](https://portswigger.net/web-security/cross-site-scripting/cheat-sheet), [WAFNinja](https://github.com/khalilbijjou/WAFNinja).
 
 ---
 

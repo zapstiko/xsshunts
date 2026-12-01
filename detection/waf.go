@@ -97,6 +97,46 @@ var WAFSignatures = []WAFSignature{
 			"the requested url was rejected. please consult with your administrator",
 		},
 	},
+	{
+		Name:    "Azure WAF / Front Door",
+		Headers: []string{"x-azure-ref"},
+	},
+	{
+		Name:    "Fastly (SigSci)",
+		Headers: []string{"x-sigsci-msg", "x-sigsci-requestid"},
+	},
+	{
+		Name:    "Radware AppWall",
+		Headers: []string{"x-sl-compstate"},
+	},
+	{
+		Name: "DataDome",
+		Body: []string{"datadome"},
+	},
+	{
+		Name: "Kasada",
+		Body: []string{"kasada"},
+	},
+	{
+		Name: "HUMAN (PerimeterX)",
+		Body: []string{"perimeterx", "px-captcha"},
+	},
+	{
+		Name: "Cloudbric",
+		Body: []string{"cloudbric"},
+	},
+	{
+		Name: "Barracuda",
+		Body: []string{"barracuda"},
+	},
+	{
+		Name: "Citrix NetScaler",
+		Body: []string{"netscaler"},
+	},
+	{
+		Name: "FortiWeb",
+		Body: []string{"fortiweb"},
+	},
 }
 
 // WAFInfo describes a detected WAF / rate limiter.
@@ -147,6 +187,13 @@ func DetectWAF(statusCode int, headers map[string]string, body string) *WAFInfo 
 		}
 	}
 	return nil
+}
+
+// DetectedName returns the name of the currently detected WAF ("" when none).
+func (m *WAFManager) DetectedName() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.detectedWAF
 }
 
 // WAFManager tracks fingerprints and auto-throttles the scan.
