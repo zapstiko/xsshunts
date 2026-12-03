@@ -173,6 +173,9 @@ func runNavProbe(sess *browser.Session, targetURL string, payloadData *payloads.
 		log.Debug(fmt.Sprintf("probe returned %s (%d chars)", out.Text, len(html)))
 	}
 
+	// Park the page: kills timers/workers/observers left by the payload.
+	sess.Park()
+
 	if waf != nil && resp != nil && cfg != nil {
 		waf.HandleResponse(resp.Status(), headers, html, cfg)
 	}

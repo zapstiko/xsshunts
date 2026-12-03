@@ -196,6 +196,9 @@ func runDialogPOSTPayloadTests(sess *browser.Session, endpoint string, params []
 				waf.HandleResponse(statusCode, responseHeaders, renderedHTML, cfg)
 			}
 
+			// Park the page: kills timers/workers left by the payload.
+			sess.Park()
+
 			if sess.DialogMatched() {
 				xsScan = 1
 			}

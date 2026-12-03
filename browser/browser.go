@@ -255,6 +255,7 @@ type Session struct {
 	expectAny     bool
 	dialogMatched bool
 	lastDialog    string
+	dialogHandled int
 
 	responseMu      sync.Mutex
 	lastNavResponse playwright.Response
@@ -267,20 +268,30 @@ func (s *Session) installDialogWatcher() {
 
 		s.dialogMu.Lock()
 		s.lastDialog = dType + ": " + dMsg
+		s.dialogHandled++
+		storm := s.dialogHandled > 20
+		matched := false
 		expectedType := strings.ToLower(s.expectedType)
 		expectedValue := s.expectedValue
-		switch {
-		case s.expectAny && (dType == "alert" || dType == "confirm" || dType == "prompt"):
-			s.dialogMatched = true
-		case expectedType != "" && expectedType != "*any" &&
-			strings.ToLower(dType) == expectedType && dMsg == expectedValue:
-			s.dialogMatched = true
-		case expectedType == "*any" && (dType == "alert" || dType == "confirm" || dType == "prompt"):
+		if expectedType != "" {
+			if expectedType == "*any" && (dType == "alert" || dType == "confirm" || dType == "prompt") {
+				matched = true
+			} else if strings.ToLower(dType) == expectedType && dMsg == expectedValue {
+				matched = true
+			}
+		}
+		if matched {
 			s.dialogMatched = true
 		}
 		s.dialogMu.Unlock()
 
-		_ = dialog.Accept()
+		// Accept up to 20 dialogs per payload; dismiss the rest so runaway
+		// setInterval payloads cannot flood the event loop.
+		if storm {
+			_ = dialog.Dismiss()
+		} else {
+			_ = dialog.Accept()
+		}
 	})
 
 	s.Page.OnResponse(func(resp playwright.Response) {
@@ -301,6 +312,7 @@ func (s *Session) ExpectDialog(dialogType string, value int) {
 	defer s.dialogMu.Unlock()
 	s.expectedType = dialogType
 	s.expectedValue = fmt.Sprintf("%d", value)
+	s.dialogHandled = 0
 	s.dialogMatched = false
 }
 
@@ -311,7 +323,15 @@ func (s *Session) ExpectDialogAny() {
 	defer s.dialogMu.Unlock()
 	s.expectedType = "*any"
 	s.expectedValue = ""
+	s.dialogHandled = 0
 	s.dialogMatched = false
+}
+
+// Park navigates the page to about:blank, terminating all JavaScript left
+// behind by a tested payload (timers, workers, observers) so runaway scripts
+// cannot accumulate across payloads on the shared page.
+func (s *Session) Park() {
+	_, _ = s.Page.Goto("about:blank", playwright.PageGotoOptions{Timeout: playwright.Float(3000)})
 }
 
 // LastDialogMessage returns the last intercepted dialog as "type: message".
@@ -327,6 +347,7 @@ func (s *Session) ClearDialog() {
 	defer s.dialogMu.Unlock()
 	s.expectedType = ""
 	s.expectedValue = ""
+	s.dialogHandled = 0
 	s.dialogMatched = false
 }
 
