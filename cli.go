@@ -430,9 +430,9 @@ func run() int {
 			log.Info(fmt.Sprintf("loaded %d custom payload(s) from '%s'", len(customPayloads), opts.PayloadFile))
 		}
 	}
-	xssnowPayloads := payloads.PayloadsXSSNow()
-	if len(xssnowPayloads) > 0 && !opts.Silent {
-		log.Info(fmt.Sprintf("XSSNow community payload database enabled: %d payload(s)", len(xssnowPayloads)))
+	communityPayloads := payloads.CommunityPayloads()
+	if len(communityPayloads) > 0 && !opts.Silent {
+		log.Info(fmt.Sprintf("community payload database enabled: %d payload(s)", len(communityPayloads)))
 	}
 	customPayloads = dedupeStrings(customPayloads)
 
@@ -619,7 +619,7 @@ func run() int {
 		cfg.CookieString = cookieHeader
 		cfg.UserAgent = targetUserAgent
 		cfg.CustomPayloads = customPayloads
-		cfg.XSSNowPayloads = xssnowPayloads
+		cfg.CommunityPayloads = communityPayloads
 		cfg.AutoSpeed = opts.AutoSpeed
 		cfg.Threads = threads
 		cfg.Crawl = opts.Crawl

@@ -117,7 +117,7 @@ type ScanConfig struct {
 	Cookies             []CookieEntry
 	CookieString        string
 	CustomPayloads      []string
-	XSSNowPayloads      []string
+	CommunityPayloads   []string
 	verifiedMu          sync.Mutex
 	verifiedFound       bool
 	UserAgent           string
@@ -175,7 +175,7 @@ func (c *ScanConfig) DoubleDelays() (oldMin, oldMax, newMin, newMax int) {
 }
 
 // MarkVerifiedFound records that a verified XSS was confirmed, so the
-// XSSNow sweep is skipped for remaining parameters.
+// Community sweep is skipped for remaining parameters.
 func (c *ScanConfig) MarkVerifiedFound() {
 	c.verifiedMu.Lock()
 	defer c.verifiedMu.Unlock()

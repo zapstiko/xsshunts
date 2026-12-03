@@ -1,6 +1,6 @@
 // Package generator implements the restriction-aware XSS payload generator:
 // context templates, WAF-specific evasion transformations, character
-// restriction filters and length limits (feature parity with XSSNow).
+// restriction filters and length limits (feature parity with community database).
 package generator
 
 import (

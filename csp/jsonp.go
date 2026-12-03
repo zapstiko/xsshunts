@@ -19,8 +19,7 @@ var (
 	jsonpLoaded       bool
 )
 
-// AllJSONPGadgets returns the full JSONP gadget database (imported from the
-// XSSNow project and JSONBee public collections).
+// AllJSONPGadgets returns the full JSONP gadget database (public collections).
 func AllJSONPGadgets() []JSONPGadget {
 	if jsonpLoaded {
 		return jsonpGadgetsCache

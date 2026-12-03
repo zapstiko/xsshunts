@@ -27,7 +27,7 @@ XSSHuntS is an automated multi-vector XSS scanner and auditor written in Go. It 
 - **Auto-speed** — a first-check latency probe automatically raises scan speed on fast targets (100ms floor); WAF/rate-limit auto-throttling still protects against blocking (`--auto-speed`)
 - **CSP analysis & bypass** — detects enforced/report-only CSP (headers + meta), flags weaknesses, lists applicable bypass techniques, and actively tests dialog-confirmed bypasses such as nonce reuse, `data:` scripts, AngularJS CDN gadgets and inline execution (`--scan csp`, `--show-csp`)
 - **Burp Suite request import** — scan raw HTTP requests exported from Burp Suite (`-r request.txt`), reusing their headers, cookies, query parameters and urlencoded form fields
-- **XSSNow community payload database** — 1000+ payloads from [XSSNow](https://github.com/dr34mhacks/XSSNow) are included in every scan by default, alongside custom payload files (`--payload-file payloads.txt`)
+- **Community payload database** — 1000+ payloads included in every scan by default, alongside custom payload files (`--payload-file payloads.txt`)
 - **345 JSONP gadgets** — known JSONP endpoints auto-tested when their host is allowlisted by the target's CSP
 - **Automatic payload generation** — based on target analysis (detected WAF + injection contexts), evasion payloads are generated and tested automatically during every scan — no options needed
 - **Bypass payload set** — public X/Twitter & GitHub disclosures: SMIL `animate`/`discard`/`set`, CSS animation events, `iframe srcdoc`, `details`/`marquee`/`autofocus` events, SVG entity scripts, JS unicode escapes, `onafterscriptexecute`, video/audio sources, Brutelogic & 0xsobky universal polyglots, mXSS (`noscript`/`style`)
@@ -253,9 +253,9 @@ xsshunts -u "https://target.com/app?q=test" --auto-speed --scan all
 xsshunts -u "https://target.com" --auto-speed -t 3 --scan get,post
 ```
 
-### 18. XSSNow payload database & custom payload files
+### 18. Community payload database & custom payload files
 
-The XSSNow community payload database (1000+ payloads) is **built into every scan by default** — no flag needed. Custom payload files are also supported:
+A community payload database (1000+ payloads) is **built into every scan by default**. Custom payload files are also supported:
 
 ```bash
 # Use your own payload file (one payload per line, '#' comments)
@@ -370,8 +370,8 @@ Output & Reporting Options:
 ├── updater/                Self-update: GitHub releases, SHA-256 verification
 ├── wordlists/              Embedded parameter wordlist
 ├── generator/              Restriction-aware payload generator
-├── payloads/xssnow_payloads.json
-│                           XSSNow community payload database (1000+)
+├── payloads/community_payloads.json
+│                           Community payload database (1000+)
 ├── internal/ + cmd/xsshunts-chromedp/
 │                           Alternate Chromium-only engine (experimental)
 └── output/                 Default report directory
@@ -443,8 +443,6 @@ The XSS payload set (`--show-payloads`) includes publicly disclosed vectors from
 - **HackTricks** — [XSS & CSP payloads](https://book.hacktricks.wiki/)
 - **DOMPurify mXSS advisories** — `noscript`/`style` mutation vectors
 - **JSONBee** — JSONP endpoints for CSP bypass
-- **XSSNow** (dr34mhacks / Sid Joshi) — [1000+ community payload database](https://github.com/dr34mhacks/XSSNow)
-- **XSSNow** (dr34mhacks / Sid Joshi) — [1000+ community payload database](https://github.com/dr34mhacks/XSSNow)
 
 Use `xsshunts --show-payloads` to list every vector.
 

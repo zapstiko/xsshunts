@@ -290,9 +290,9 @@ func RunPostBasedXSS(sess *browser.Session, parameters []*models.Parameter, cfg 
 				utils.DelayMs(delayMin, delayMax)
 			}
 
-			if len(cfg.XSSNowPayloads) > 0 && !kbFound && !cfg.IsVerifiedFound() {
+			if len(cfg.CommunityPayloads) > 0 && !kbFound && !cfg.IsVerifiedFound() {
 				findings = append(findings, runDialogPOSTPayloadTests(sess, endpoint, params, param,
-					cfg.XSSNowPayloads, cfg, log, waf, "xssnow", "xssnow_post_payload")...)
+					cfg.CommunityPayloads, cfg, log, waf, "community", "community_post_payload")...)
 			}
 		}
 	}

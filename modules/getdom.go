@@ -155,9 +155,9 @@ func RunGetDOMXSS(sess *browser.Session, parameters []*models.Parameter, cfg *mo
 			utils.DelayMs(delayMin, delayMax)
 		}
 
-		if len(cfg.XSSNowPayloads) > 0 && !kbFound && !cfg.IsVerifiedFound() {
-			findings = append(findings, runDialogGETPayloadTests(sess, param, cfg.XSSNowPayloads,
-				cfg, log, waf, "xssnow", "xssnow_payload")...)
+		if len(cfg.CommunityPayloads) > 0 && !kbFound && !cfg.IsVerifiedFound() {
+			findings = append(findings, runDialogGETPayloadTests(sess, param, cfg.CommunityPayloads,
+				cfg, log, waf, "community", "community_payload")...)
 		}
 	}
 	return findings
