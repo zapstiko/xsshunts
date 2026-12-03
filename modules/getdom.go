@@ -57,7 +57,7 @@ func RunGetDOMXSS(sess *browser.Session, parameters []*models.Parameter, cfg *mo
 		}
 
 		if len(cfg.CustomPayloads) > 0 {
-			findings = append(findings, runCustomPayloadTests(sess, param, cfg, log, waf)...)
+			findings = append(findings, runDialogGETPayloadTests(sess, param, cfg.CustomPayloads, cfg, log, waf, "custom", "custom_payload")...)
 			continue
 		}
 
@@ -71,6 +71,7 @@ func RunGetDOMXSS(sess *browser.Session, parameters []*models.Parameter, cfg *mo
 			log.Debug(fmt.Sprintf("queueing %d payload(s) for '%s' [%s] in %s context", len(payloadKeys), param.ParamName, param.Location, contextName))
 		}
 
+		kbFound := false
 		for _, payloadKey := range payloadKeys {
 			testKey := strings.ToLower(param.ActionURL) + "|" + strings.ToLower(param.ParamName) + "|" + payloadKey
 			if testedPayloads[testKey] {
@@ -140,6 +141,7 @@ func RunGetDOMXSS(sess *browser.Session, parameters []*models.Parameter, cfg *mo
 
 			if finalXSS == 1 {
 				findings = append(findings, finding)
+				kbFound = true
 				if log != nil {
 					log.Debug(fmt.Sprintf("verified XSS found for '%s', halting further tests for this param", param.ParamName))
 				}
@@ -150,6 +152,11 @@ func RunGetDOMXSS(sess *browser.Session, parameters []*models.Parameter, cfg *mo
 
 			delayMin, delayMax = cfg.GetDelays()
 			utils.DelayMs(delayMin, delayMax)
+		}
+
+		if len(cfg.XSSNowPayloads) > 0 && !kbFound {
+			findings = append(findings, runDialogGETPayloadTests(sess, param, cfg.XSSNowPayloads,
+				cfg, log, waf, "xssnow", "xssnow_payload")...)
 		}
 	}
 	return findings

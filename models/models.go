@@ -117,7 +117,7 @@ type ScanConfig struct {
 	Cookies             []CookieEntry
 	CookieString        string
 	CustomPayloads      []string
-	PayloadsXSSNow      bool
+	XSSNowPayloads      []string
 	UserAgent           string
 	AutoSpeed           bool
 	Threads             int

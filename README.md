@@ -27,7 +27,7 @@ XSSHuntS is an automated multi-vector XSS scanner and auditor written in Go. It 
 - **Auto-speed** — a first-check latency probe automatically raises scan speed on fast targets (100ms floor); WAF/rate-limit auto-throttling still protects against blocking (`--auto-speed`)
 - **CSP analysis & bypass** — detects enforced/report-only CSP (headers + meta), flags weaknesses, lists applicable bypass techniques, and actively tests dialog-confirmed bypasses such as nonce reuse, `data:` scripts, AngularJS CDN gadgets and inline execution (`--scan csp`, `--show-csp`)
 - **Burp Suite request import** — scan raw HTTP requests exported from Burp Suite (`-r request.txt`), reusing their headers, cookies, query parameters and urlencoded form fields
-- **XSSNow community payload database** — 1000+ payloads imported from [XSSNow](https://github.com/dr34mhacks/XSSNow) (`--payloads-xssnow`) plus custom payload files (`--payload-file payloads.txt`)
+- **XSSNow community payload database** — 1000+ payloads from [XSSNow](https://github.com/dr34mhacks/XSSNow) are included in every scan by default, alongside custom payload files (`--payload-file payloads.txt`)
 - **345 JSONP gadgets** — known JSONP endpoints auto-tested when their host is allowlisted by the target's CSP
 - **Restriction-aware payload generator** — context templates (html/attr/js/url/css), WAF-specific evasion sets, character restriction filters and length limits (`--generate`)
 - **Bypass payload set** — public X/Twitter & GitHub disclosures: SMIL `animate`/`discard`/`set`, CSS animation events, `iframe srcdoc`, `details`/`marquee`/`autofocus` events, SVG entity scripts, JS unicode escapes, `onafterscriptexecute`, video/audio sources, Brutelogic & 0xsobky universal polyglots, mXSS (`noscript`/`style`)
@@ -253,12 +253,11 @@ xsshunts -u "https://target.com/app?q=test" --auto-speed --scan all
 xsshunts -u "https://target.com" --auto-speed -t 3 --scan get,post
 ```
 
-### 18. XSSNow community payload database & custom payload files
+### 18. XSSNow payload database & custom payload files
+
+The XSSNow community payload database (1000+ payloads) is **built into every scan by default** — no flag needed. Custom payload files are also supported:
 
 ```bash
-# Use the embedded 1000+ payload database imported from XSSNow
-xsshunts -u "https://target.com/?q=test" --payloads-xssnow --scan get
-
 # Use your own payload file (one payload per line, '#' comments)
 xsshunts -u "https://target.com/?q=test" --payload-file payloads.txt --scan get
 cat payloads.txt | xsshunts -u "https://target.com/?q=test" --payload-file - --scan get
@@ -325,7 +324,6 @@ Payload Generator Options:
 Scan Scope Options:
   --scan MODULES                  get, post, path, fragment, header, csp, waf, or all (default: get,post)
   --payload-file FILE             Custom payload file, one payload per line ('-' stdin)
-  --payloads-xssnow               Use the embedded XSSNow community payload set
   -w, --wordlist FILE             Custom parameter wordlist file to probe
   -m, --mining                    Parameter mining and reflection analysis only
   -p, --param PARAMS              Parameters to test (e.g. 'p:js,q:html' or 'name')

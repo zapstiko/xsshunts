@@ -70,160 +70,7 @@ func RunPostBasedXSS(sess *browser.Session, parameters []*models.Parameter, cfg 
 			}
 
 			if len(cfg.CustomPayloads) > 0 {
-				if log != nil {
-					log.StartParamTest(param.ParamName, "POST", "custom")
-				}
-				for ci, customPayload := range payloadListUnique(cfg.CustomPayloads) {
-					if log != nil {
-						log.Trying(fmt.Sprintf("[custom] POST payload #%d", ci+1), customPayload)
-					}
-					delayMin, delayMax := cfg.GetDelays()
-					utils.DelayMs(delayMin, delayMax)
-
-					requestBody := utils.BuildPayloadedBody(params, param.ParamName, customPayload)
-					xsScan, xsMatch := 0, 0
-					text, responseURL := "", ""
-					var responseHeaders map[string]string
-
-					sess.ExpectDialogAny()
-					func() {
-						defer sess.ClearDialog()
-
-						if _, err := sess.Goto(endpoint); err != nil {
-							_, _ = sess.Page.Goto("about:blank", playwright.PageGotoOptions{Timeout: playwright.Float(5000)})
-						}
-
-						formIndex := -1
-						if v, err := sess.Eval(`(targetName) => {
-							const forms = [...document.querySelectorAll('form')];
-							for (let i = 0; i < forms.length; i++) {
-								if (forms[i].querySelector(`+"`[name=\"${targetName}\"]`"+`)) return i;
-							}
-							return -1;
-						}`, param.ParamName); err == nil {
-							formIndex = toInt(v)
-						}
-
-						paramsArg := make([]map[string]string, 0, len(params))
-						for _, p := range params {
-							paramsArg = append(paramsArg, map[string]string{"param_name": p.ParamName, "param_value": p.ParamValue})
-						}
-
-						var navResp playwright.Response
-						if formIndex != -1 {
-							_, _ = sess.Eval(`({ formIndex, params, targetName, payload }) => {
-								const form = document.querySelectorAll('form')[formIndex];
-								for (const p of params) {
-									let input = form.querySelector(`+"`[name=\"${p.param_name}\"]`"+`);
-									if (!input) {
-										input = document.createElement('input');
-										input.name = p.param_name;
-										form.appendChild(input);
-									}
-									if (p.param_name === targetName) {
-										input.value = payload;
-									} else {
-										input.value = p.param_value || '';
-									}
-								}
-							}`, map[string]interface{}{"formIndex": formIndex, "params": paramsArg, "targetName": param.ParamName, "payload": customPayload})
-
-							navResp, _ = sess.SubmitAndWait(`(formIndex) => {
-								document.querySelectorAll('form')[formIndex].requestSubmit();
-							}`, formIndex)
-							if navResp != nil {
-								responseHeaders, _ = navResp.AllHeaders()
-								text = fmt.Sprintf("HTTP %d %s", navResp.Status(), navResp.StatusText())
-							}
-						} else {
-							navResp, _ = sess.SubmitAndWait(`({ action, params, targetName, payload }) => {
-								const form = document.createElement('form');
-								form.method = 'POST';
-								form.action = action;
-								for (const p of params) {
-									const input = document.createElement('input');
-									input.type = 'hidden';
-									input.name = p.param_name;
-									input.value = (p.param_name === targetName) ? payload : (p.param_value || '');
-									form.appendChild(input);
-								}
-								document.body.appendChild(form);
-								form.submit();
-							}`, map[string]interface{}{"action": endpoint, "params": paramsArg, "targetName": param.ParamName, "payload": customPayload})
-							if navResp != nil {
-								responseHeaders, _ = navResp.AllHeaders()
-								text = fmt.Sprintf("HTTP %d %s", navResp.Status(), navResp.StatusText())
-							}
-						}
-
-						sess.WaitNetworkIdle(3000)
-						responseURL = sess.PageURL()
-						renderedHTML, _ := sess.Content()
-
-						if waf != nil {
-							statusCode := 200
-							if navResp != nil {
-								statusCode = navResp.Status()
-							}
-							waf.HandleResponse(statusCode, responseHeaders, renderedHTML, cfg)
-						}
-
-						if sess.DialogMatched() {
-							xsScan = 1
-						}
-						if xsScan == 0 && strings.Contains(renderedHTML, customPayload) {
-							xsMatch = 1
-						}
-					}()
-
-					finalXSS := 0
-					if xsScan == 1 {
-						finalXSS = 1
-					}
-					confidence := detection.CalculateConfidence(xsScan, xsMatch)
-
-					finding := models.NewXSSFinding()
-					finding.Endpoint = endpoint
-					finding.ParamName = param.ParamName
-					finding.Context = "custom"
-					finding.PayloadName = fmt.Sprintf("[custom] POST payload #%d", ci+1)
-					finding.PayloadKey = "custom_post_payload"
-					finding.PayloadValue = customPayload
-					finding.RequestMethod = "POST"
-					finding.RequestURL = endpoint
-					finding.RequestBody = requestBody
-					finding.XSS = finalXSS
-					finding.Confidence = confidence
-					finding.XSScan = xsScan
-					finding.XSMatch = xsMatch
-					finding.ResponseURL = responseURL
-					finding.ResponseHeaders = responseHeaders
-					finding.Text = text
-					finding.CreatedAt = utils.CurrentTime()
-					findings = append(findings, finding)
-
-					if log != nil {
-						log.TestBlock(logger.TestBlockOpts{
-							Method:      "POST",
-							ParamName:   param.ParamName,
-							Context:     "custom",
-							PayloadName: finding.PayloadName,
-							PayloadStr:  customPayload,
-							RequestDesc: "POST " + endpoint,
-							Postfields:  requestBody,
-							Confidence:  confidence,
-							IsXSS:       finalXSS == 1,
-							IsMatch:     xsMatch == 1 && finalXSS == 0,
-						})
-					}
-
-					if finalXSS == 1 {
-						break
-					}
-
-					delayMin, delayMax = cfg.GetDelays()
-					utils.DelayMs(delayMin, delayMax)
-				}
+				findings = append(findings, runDialogPOSTPayloadTests(sess, endpoint, params, param, cfg.CustomPayloads, cfg, log, waf, "custom", "custom_post_payload")...)
 				continue
 			}
 
@@ -231,6 +78,8 @@ func RunPostBasedXSS(sess *browser.Session, parameters []*models.Parameter, cfg 
 			if len(payloadKeys) == 0 {
 				continue
 			}
+
+			kbFound := false
 
 			if log != nil {
 				log.StartParamTest(param.ParamName, "POST", contextName)
@@ -427,6 +276,7 @@ func RunPostBasedXSS(sess *browser.Session, parameters []*models.Parameter, cfg 
 
 				if finalXSS == 1 {
 					findings = append(findings, finding)
+					kbFound = true
 					if log != nil {
 						log.Debug(fmt.Sprintf("verified XSS found for POST param '%s', halting further tests for this param", param.ParamName))
 					}
@@ -437,6 +287,11 @@ func RunPostBasedXSS(sess *browser.Session, parameters []*models.Parameter, cfg 
 
 				delayMin, delayMax = cfg.GetDelays()
 				utils.DelayMs(delayMin, delayMax)
+			}
+
+			if len(cfg.XSSNowPayloads) > 0 && !kbFound {
+				findings = append(findings, runDialogPOSTPayloadTests(sess, endpoint, params, param,
+					cfg.XSSNowPayloads, cfg, log, waf, "xssnow", "xssnow_post_payload")...)
 			}
 		}
 	}

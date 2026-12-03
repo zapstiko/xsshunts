@@ -54,7 +54,6 @@ type cliOptions struct {
 	Threads         int
 	AutoSpeed       bool
 	PayloadFile     string
-	PayloadsXSSNow  bool
 	Generate        bool
 	GenContext      string
 	GenWAF          string
@@ -110,7 +109,6 @@ func buildFlagSet() (*flag.FlagSet, *cliOptions) {
 	fs.StringVar(&o.RequestFile, "request", "", "raw request file")
 	fs.StringVar(&o.RequestScheme, "request-scheme", "", "raw request scheme")
 	fs.StringVar(&o.PayloadFile, "payload-file", "", "custom payload file ('-' for stdin)")
-	fs.BoolVar(&o.PayloadsXSSNow, "payloads-xssnow", false, "use the embedded XSSNow community payload set")
 
 	fs.StringVar(&o.Browser, "b", "firefox", "browser engine")
 	fs.StringVar(&o.Browser, "browser", "firefox", "browser engine")
@@ -221,7 +219,6 @@ Target Options:
   -r, --request FILE            Raw HTTP request from Burp Suite ('-' reads stdin)
   --request-scheme http|https   Scheme for relative raw requests (default: auto)
   --payload-file FILE           Custom payload file, one payload per line ('-' stdin)
-  --payloads-xssnow             Use the embedded XSSNow community payload set
 
 Browser & Engine Options:
   -b, --browser ENGINE          Browser engine: firefox, chromium, webkit (default: firefox)
@@ -477,11 +474,9 @@ func run() int {
 			log.Info(fmt.Sprintf("loaded %d custom payload(s) from '%s'", len(customPayloads), opts.PayloadFile))
 		}
 	}
-	if opts.PayloadsXSSNow {
-		customPayloads = append(customPayloads, payloads.PayloadsXSSNow()...)
-		if !opts.Silent {
-			log.Info(fmt.Sprintf("XSSNow payload set enabled: %d payload(s) total", len(customPayloads)))
-		}
+	xssnowPayloads := payloads.PayloadsXSSNow()
+	if len(xssnowPayloads) > 0 && !opts.Silent {
+		log.Info(fmt.Sprintf("XSSNow community payload database enabled: %d payload(s)", len(xssnowPayloads)))
 	}
 	customPayloads = dedupeStrings(customPayloads)
 
@@ -668,7 +663,7 @@ func run() int {
 		cfg.CookieString = cookieHeader
 		cfg.UserAgent = targetUserAgent
 		cfg.CustomPayloads = customPayloads
-		cfg.PayloadsXSSNow = opts.PayloadsXSSNow
+		cfg.XSSNowPayloads = xssnowPayloads
 		cfg.AutoSpeed = opts.AutoSpeed
 		cfg.Threads = threads
 		cfg.Crawl = opts.Crawl
