@@ -411,7 +411,7 @@ func (s *Session) SubmitAndWait(js string, arg any) (playwright.Response, error)
 	s.responseMu.Unlock()
 
 	resp, err := s.Page.ExpectNavigation(func() error {
-		_, evalErr := s.Page.Evaluate(js, arg)
+		_, evalErr := s.Page.Evaluate(js, toJSValue(arg))
 		return evalErr
 	}, playwright.PageExpectNavigationOptions{
 		WaitUntil: playwright.WaitUntilStateDomcontentloaded,

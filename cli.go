@@ -18,7 +18,6 @@ import (
 	"github.com/zapstiko/xsshunts/crawler"
 	"github.com/zapstiko/xsshunts/csp"
 	"github.com/zapstiko/xsshunts/detection"
-	"github.com/zapstiko/xsshunts/generator"
 	"github.com/zapstiko/xsshunts/logger"
 	"github.com/zapstiko/xsshunts/models"
 	"github.com/zapstiko/xsshunts/parsers"
@@ -123,17 +122,6 @@ func buildFlagSet() (*flag.FlagSet, *cliOptions) {
 	fs.IntVar(&o.Threads, "concurrency", 1, "concurrency")
 	fs.BoolVar(&o.AutoSpeed, "auto-speed", false, "probe target first and automatically reduce delays when safe")
 
-	fs.BoolVar(&o.Generate, "generate", false, "generate payloads and exit")
-	fs.StringVar(&o.GenContext, "gen-context", "html", "generator context (html|attr|js|url|css)")
-	fs.StringVar(&o.GenWAF, "gen-waf", "generic", "generator WAF evasion set (generic|cloudflare|akamai|aws|modsec)")
-	fs.IntVar(&o.GenMaxLength, "gen-maxlen", 0, "maximum generated payload length")
-	fs.BoolVar(&o.GenNoQuotes, "gen-no-quotes", false, "exclude payloads containing quotes")
-	fs.BoolVar(&o.GenNoParens, "gen-no-parens", false, "exclude payloads containing parentheses")
-	fs.BoolVar(&o.GenNoAngles, "gen-no-angles", false, "exclude payloads containing angle brackets")
-	fs.BoolVar(&o.GenNoSlash, "gen-no-slash", false, "exclude payloads containing slashes")
-	fs.BoolVar(&o.GenNoSemi, "gen-no-semi", false, "exclude payloads containing semicolons")
-	fs.IntVar(&o.GenCount, "gen-count", 10, "number of generated payloads to print")
-
 	fs.StringVar(&o.Scan, "scan", "get,post", "scan modules")
 	fs.StringVar(&o.Wordlist, "w", "", "wordlist file")
 	fs.StringVar(&o.Wordlist, "wordlist", "", "wordlist file")
@@ -231,16 +219,6 @@ Browser & Engine Options:
   --auto-speed                  Probe target latency first and automatically raise scan speed
 
 Payload Generator Options:
-  --generate                    Generate payloads and exit
-  --gen-context CTX             Generator context: html, attr, js, url, css (default: html)
-  --gen-waf NAME                Evasion set: generic, cloudflare, akamai, aws, modsec
-  --gen-maxlen N                Maximum generated payload length
-  --gen-no-quotes               Exclude payloads containing quotes
-  --gen-no-parens               Exclude payloads containing parentheses
-  --gen-no-angles               Exclude payloads containing angle brackets
-  --gen-no-slash                Exclude payloads containing slashes
-  --gen-no-semi                 Exclude payloads containing semicolons
-  --gen-count N                 Number of generated payloads to print (default: 10)
 
 Scan Scope Options:
   --scan MODULES                Modules: get, post, path, fragment, header, csp, waf, all (default: get,post)
@@ -344,28 +322,6 @@ func run() int {
 		fmt.Fprintln(os.Stderr, "xsshunts: error: browser downloads are blocked and no installed Chrome/Edge/Chromium was found.")
 		fmt.Fprintln(os.Stderr, "Install Google Chrome (or set XSSHUNTS_BROWSER_PATH) and run --install-browsers again.")
 		return 1
-	}
-
-	if opts.Generate {
-		out := generator.Generate(generator.Options{
-			Context:   opts.GenContext,
-			WAF:       opts.GenWAF,
-			NoQuotes:  opts.GenNoQuotes,
-			NoParens:  opts.GenNoParens,
-			NoAngles:  opts.GenNoAngles,
-			NoSlash:   opts.GenNoSlash,
-			NoSemi:    opts.GenNoSemi,
-			MaxLength: opts.GenMaxLength,
-			Count:     opts.GenCount,
-		})
-		if len(out) == 0 {
-			fmt.Fprintln(os.Stderr, "xsshunts: no payloads match the given restrictions")
-			return 1
-		}
-		for _, p := range out {
-			fmt.Println(p)
-		}
-		return 0
 	}
 
 	if handleShowOptions(opts) {

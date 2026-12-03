@@ -101,7 +101,7 @@ func (e *Engine) Run() ([]*models.XSSFinding, []*models.Parameter) {
 		log.Info("mining mode active: parameter discovery and reflection analysis only")
 	}
 	var mods []string
-	for _, m := range []string{"get", "post", "path", "fragment", "header", "csp", "waf"} {
+	for _, m := range []string{"get", "post", "path", "fragment", "header", "csp", "waf", "generated"} {
 		if cfg.HasModule(m) {
 			mods = append(mods, m)
 		}
@@ -256,6 +256,15 @@ func (e *Engine) Run() ([]*models.XSSFinding, []*models.Parameter) {
 			findings := modules.RunWAFBypass(sess, parameters, cfg, log, e.WAF)
 			allFindings = append(allFindings, findings...)
 			log.Debug(fmt.Sprintf("WAF bypass analysis complete: %d finding(s)", len(findings)))
+		}
+
+		// Automatic target-based payload generation (always on, no options)
+		if len(parameters) > 0 {
+			wafName := e.WAF.DetectedName()
+			log.Debug("beginning automatic payload generation (target analysis)...")
+			findings := modules.RunGeneratedPayloads(sess, parameters, cfg, log, e.WAF, wafName)
+			allFindings = append(allFindings, findings...)
+			log.Debug(fmt.Sprintf("auto-generation phase complete: %d finding(s)", len(findings)))
 		}
 
 		if cfg.HasModule("path") {

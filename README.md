@@ -29,7 +29,7 @@ XSSHuntS is an automated multi-vector XSS scanner and auditor written in Go. It 
 - **Burp Suite request import** — scan raw HTTP requests exported from Burp Suite (`-r request.txt`), reusing their headers, cookies, query parameters and urlencoded form fields
 - **XSSNow community payload database** — 1000+ payloads from [XSSNow](https://github.com/dr34mhacks/XSSNow) are included in every scan by default, alongside custom payload files (`--payload-file payloads.txt`)
 - **345 JSONP gadgets** — known JSONP endpoints auto-tested when their host is allowlisted by the target's CSP
-- **Restriction-aware payload generator** — context templates (html/attr/js/url/css), WAF-specific evasion sets, character restriction filters and length limits (`--generate`)
+- **Automatic payload generation** — based on target analysis (detected WAF + injection contexts), evasion payloads are generated and tested automatically during every scan — no options needed
 - **Bypass payload set** — public X/Twitter & GitHub disclosures: SMIL `animate`/`discard`/`set`, CSS animation events, `iframe srcdoc`, `details`/`marquee`/`autofocus` events, SVG entity scripts, JS unicode escapes, `onafterscriptexecute`, video/audio sources, Brutelogic & 0xsobky universal polyglots, mXSS (`noscript`/`style`)
 - **Bypass payload set** — public X/Twitter & GitHub disclosures: SMIL `animate`/`discard`/`set`, CSS animation events, `iframe srcdoc`, `details`/`marquee`/`autofocus` events, SVG entity scripts, JS unicode escapes, `onafterscriptexecute`, video/audio sources, Brutelogic & 0xsobky universal polyglots, mXSS (`noscript`/`style`)
 - **Resilient setup** — if Playwright's download CDN is blocked, xsshunts bootstraps its driver from the npm registry and automatically uses an installed Chrome/Edge/Chromium, with fast launch timeouts instead of long hangs
@@ -263,18 +263,12 @@ xsshunts -u "https://target.com/?q=test" --payload-file payloads.txt --scan get
 cat payloads.txt | xsshunts -u "https://target.com/?q=test" --payload-file - --scan get
 ```
 
-### 19. Payload generator (restriction-aware)
+### 19. Automatic payload generation (built-in)
+
+Payload generation runs **automatically during every scan** based on target analysis: the detected WAF selects the evasion set (Cloudflare/Akamai/AWS WAF/ModSecurity) and generated payloads are adapted to each discovered injection context (html/attr/js/url) — no options needed:
 
 ```bash
-# Cloudflare evasion payloads for HTML context
-xsshunts --generate --gen-context html --gen-waf cloudflare
-
-# Payloads without quotes/parens, max 40 chars
-xsshunts --generate --gen-context attr --gen-no-quotes --gen-no-parens --gen-maxlen 40
-
-# Feed generated payloads straight into a scan
-xsshunts --generate --gen-context html --gen-waf cloudflare --gen-count 50 > payloads.txt
-xsshunts -u "https://target.com/?q=test" --payload-file payloads.txt --scan get
+xsshunts -u "https://target.com/app?q=test" --scan all
 ```
 
 ### 20. Inspect the built-in knowledge bases
@@ -308,18 +302,6 @@ Browser & Engine Options:
   --delay-max MS                  Maximum request delay in ms (default: 5000)
   -t, --threads, --concurrency N  Concurrent browser workers (1-5, default: 1)
   --auto-speed                    Probe target latency first and automatically raise scan speed
-
-Payload Generator Options:
-  --generate                      Generate payloads and exit
-  --gen-context CTX               Generator context: html, attr, js, url, css (default: html)
-  --gen-waf NAME                  Evasion set: generic, cloudflare, akamai, aws, modsec
-  --gen-maxlen N                  Maximum generated payload length
-  --gen-no-quotes                 Exclude payloads containing quotes
-  --gen-no-parens                 Exclude payloads containing parentheses
-  --gen-no-angles                 Exclude payloads containing angle brackets
-  --gen-no-slash                  Exclude payloads containing slashes
-  --gen-no-semi                   Exclude payloads containing semicolons
-  --gen-count N                   Number of generated payloads to print (default: 10)
 
 Scan Scope Options:
   --scan MODULES                  get, post, path, fragment, header, csp, waf, or all (default: get,post)
