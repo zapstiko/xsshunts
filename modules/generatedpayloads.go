@@ -55,6 +55,10 @@ func RunGeneratedPayloads(sess *browser.Session, parameters []*models.Parameter,
 	if wafName == "" {
 		wafName = "generic"
 	}
+	if cfg.IsVerifiedFound() {
+		// A verified XSS was already confirmed; skip the generated sweep.
+		return nil
+	}
 
 	if log != nil {
 		log.Action(fmt.Sprintf("auto-generating payloads based on target analysis (WAF: %s)...", wafName))

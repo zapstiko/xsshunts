@@ -142,6 +142,7 @@ func RunGetDOMXSS(sess *browser.Session, parameters []*models.Parameter, cfg *mo
 			if finalXSS == 1 {
 				findings = append(findings, finding)
 				kbFound = true
+				cfg.MarkVerifiedFound()
 				if log != nil {
 					log.Debug(fmt.Sprintf("verified XSS found for '%s', halting further tests for this param", param.ParamName))
 				}
@@ -154,7 +155,7 @@ func RunGetDOMXSS(sess *browser.Session, parameters []*models.Parameter, cfg *mo
 			utils.DelayMs(delayMin, delayMax)
 		}
 
-		if len(cfg.XSSNowPayloads) > 0 && !kbFound {
+		if len(cfg.XSSNowPayloads) > 0 && !kbFound && !cfg.IsVerifiedFound() {
 			findings = append(findings, runDialogGETPayloadTests(sess, param, cfg.XSSNowPayloads,
 				cfg, log, waf, "xssnow", "xssnow_payload")...)
 		}

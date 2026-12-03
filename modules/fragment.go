@@ -60,6 +60,7 @@ func RunFragmentBasedXSS(sess *browser.Session, targetURL string, cfg *models.Sc
 				})
 			}
 			if confirmed {
+				cfg.MarkVerifiedFound()
 				finding := models.NewXSSFinding()
 				finding.Endpoint = targetURL
 				finding.ParamName = "#hash"

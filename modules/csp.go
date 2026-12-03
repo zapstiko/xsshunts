@@ -122,6 +122,7 @@ func RunCSPAnalysis(sess *browser.Session, parameters []*models.Parameter, cfg *
 			}
 
 			if confirmed {
+				cfg.MarkVerifiedFound()
 				finding := models.NewXSSFinding()
 				finding.Endpoint = param.ActionURL
 				finding.ParamName = param.ParamName

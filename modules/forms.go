@@ -277,6 +277,7 @@ func RunPostBasedXSS(sess *browser.Session, parameters []*models.Parameter, cfg 
 				if finalXSS == 1 {
 					findings = append(findings, finding)
 					kbFound = true
+					cfg.MarkVerifiedFound()
 					if log != nil {
 						log.Debug(fmt.Sprintf("verified XSS found for POST param '%s', halting further tests for this param", param.ParamName))
 					}
@@ -289,7 +290,7 @@ func RunPostBasedXSS(sess *browser.Session, parameters []*models.Parameter, cfg 
 				utils.DelayMs(delayMin, delayMax)
 			}
 
-			if len(cfg.XSSNowPayloads) > 0 && !kbFound {
+			if len(cfg.XSSNowPayloads) > 0 && !kbFound && !cfg.IsVerifiedFound() {
 				findings = append(findings, runDialogPOSTPayloadTests(sess, endpoint, params, param,
 					cfg.XSSNowPayloads, cfg, log, waf, "xssnow", "xssnow_post_payload")...)
 			}

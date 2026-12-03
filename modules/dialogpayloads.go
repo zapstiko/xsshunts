@@ -56,6 +56,9 @@ func runDialogGETPayloadTests(sess *browser.Session, param *models.Parameter, pa
 			})
 		}
 
+		if confirmed {
+			cfg.MarkVerifiedFound()
+		}
 		if confirmed || reflected {
 			finding := models.NewXSSFinding()
 			finding.Endpoint = param.ActionURL
@@ -243,6 +246,7 @@ func runDialogPOSTPayloadTests(sess *browser.Session, endpoint string, params []
 		}
 
 		if finalXSS == 1 {
+			cfg.MarkVerifiedFound()
 			if log != nil {
 				log.Debug(fmt.Sprintf("payload confirmed for POST '%s' (%s); halting further tests", param.ParamName, contextLabel))
 			}

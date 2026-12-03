@@ -129,6 +129,7 @@ func RunWAFBypass(sess *browser.Session, parameters []*models.Parameter, cfg *mo
 			}
 
 			if confirmed {
+				cfg.MarkVerifiedFound()
 				finding := models.NewXSSFinding()
 				finding.Endpoint = param.ActionURL
 				finding.ParamName = param.ParamName

@@ -118,6 +118,8 @@ type ScanConfig struct {
 	CookieString        string
 	CustomPayloads      []string
 	XSSNowPayloads      []string
+	verifiedMu          sync.Mutex
+	verifiedFound       bool
 	UserAgent           string
 	AutoSpeed           bool
 	Threads             int
@@ -170,6 +172,21 @@ func (c *ScanConfig) DoubleDelays() (oldMin, oldMax, newMin, newMax int) {
 	}
 	c.DelayMin, c.DelayMax = newMin, newMax
 	return
+}
+
+// MarkVerifiedFound records that a verified XSS was confirmed, so the
+// XSSNow sweep is skipped for remaining parameters.
+func (c *ScanConfig) MarkVerifiedFound() {
+	c.verifiedMu.Lock()
+	defer c.verifiedMu.Unlock()
+	c.verifiedFound = true
+}
+
+// IsVerifiedFound reports whether a verified XSS was already confirmed.
+func (c *ScanConfig) IsVerifiedFound() bool {
+	c.verifiedMu.Lock()
+	defer c.verifiedMu.Unlock()
+	return c.verifiedFound
 }
 
 // SetDelays replaces the delay window.
