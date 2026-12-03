@@ -116,6 +116,8 @@ type ScanConfig struct {
 	Headers             map[string]string
 	Cookies             []CookieEntry
 	CookieString        string
+	CustomPayloads      []string
+	PayloadsXSSNow      bool
 	UserAgent           string
 	AutoSpeed           bool
 	Threads             int

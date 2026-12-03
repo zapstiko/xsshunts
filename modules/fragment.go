@@ -23,6 +23,69 @@ func RunFragmentBasedXSS(sess *browser.Session, targetURL string, cfg *models.Sc
 	payloadKeys := payloads.ContextMap["fragment_based"]
 	testedFragments := map[string]bool{}
 
+	if len(cfg.CustomPayloads) > 0 {
+		if log != nil {
+			log.StartParamTest("#hash", "FRAGMENT", "custom")
+		}
+		for i, customPayload := range payloadListUnique(cfg.CustomPayloads) {
+			if log != nil {
+				log.Trying(fmt.Sprintf("[custom] fragment payload #%d", i+1), customPayload)
+			}
+			delayMin, delayMax := cfg.GetDelays()
+			utils.DelayMs(delayMin, delayMax)
+
+			pocURL := utils.BuildFragmentPayloadURL(targetURL, customPayload)
+			payloadData := &payloads.PayloadData{
+				Name:          fmt.Sprintf("[custom] fragment payload #%d", i+1),
+				Payload:       customPayload,
+				DialogType:    "*any",
+				ExpectedValue: 0,
+				CheckForMatch: 0,
+			}
+
+			out := runNavProbe(sess, pocURL, payloadData, cfg, waf, log)
+			confirmed := out.XSScan == 1
+			confidence := detection.CalculateConfidence(out.XSScan, 0)
+
+			if log != nil {
+				log.TestBlock(logger.TestBlockOpts{
+					Method:      "FRAGMENT",
+					ParamName:   "#hash",
+					Context:     "custom",
+					PayloadName: payloadData.Name,
+					PayloadStr:  customPayload,
+					RequestDesc: "GET " + pocURL,
+					Confidence:  confidence,
+					IsXSS:       confirmed,
+				})
+			}
+			if confirmed {
+				finding := models.NewXSSFinding()
+				finding.Endpoint = targetURL
+				finding.ParamName = "#hash"
+				finding.Context = "custom"
+				finding.PayloadName = payloadData.Name
+				finding.PayloadKey = "custom_fragment"
+				finding.PayloadValue = customPayload
+				finding.RequestMethod = "FRAGMENT"
+				finding.RequestURL = pocURL
+				finding.XSS = 1
+				finding.Confidence = confidence
+				finding.XSScan = 1
+				finding.ResponseURL = out.ResponseURL
+				finding.ResponseHeaders = out.ResponseHeaders
+				finding.Text = out.Text
+				finding.CreatedAt = utils.CurrentTime()
+				finding.ProofOfConcept = pocURL
+				findings = append(findings, finding)
+				break
+			}
+			delayMin, delayMax = cfg.GetDelays()
+			utils.DelayMs(delayMin, delayMax)
+		}
+		return findings
+	}
+
 	if log != nil && len(payloadKeys) > 0 {
 		log.StartParamTest("#hash", "FRAGMENT", "dom_fragment")
 		log.Debug(fmt.Sprintf("queueing %d fragment payload(s) for %s", len(payloadKeys), targetURL))

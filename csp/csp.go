@@ -537,6 +537,7 @@ type BypassPayload struct {
 	Payload       string
 	DialogType    string
 	ExpectedValue int
+	ExpectAny     bool // true = any alert/confirm/prompt dialog confirms (JSONP gadgets etc.)
 }
 
 // BypassPayloads returns payloads applicable to the analyzed policy.
@@ -600,6 +601,21 @@ func BypassPayloads(a *Analysis, includeInline bool) []BypassPayload {
 				a.AngularURL,
 			),
 			DialogType: "alert", ExpectedValue: 1,
+		})
+	}
+	// JSONP gadgets whose host is allowlisted by the policy
+	gadgets := JSONPGadgetsForHosts(a.ScriptSources)
+	for i, gadget := range gadgets {
+		if i >= 5 {
+			break
+		}
+		out = append(out, BypassPayload{
+			Key:        fmt.Sprintf("jsonp_%d", i),
+			Name:       "JSONP gadget: " + gadget.Domain,
+			Technique:  "jsonp",
+			Payload:    gadget.Code,
+			DialogType: "*any",
+			ExpectAny:  true,
 		})
 	}
 	if includeInline && a.InlineAllowed && !a.StrictDynamic && len(a.Nonces) == 0 {

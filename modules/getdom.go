@@ -56,6 +56,11 @@ func RunGetDOMXSS(sess *browser.Session, parameters []*models.Parameter, cfg *mo
 			}
 		}
 
+		if len(cfg.CustomPayloads) > 0 {
+			findings = append(findings, runCustomPayloadTests(sess, param, cfg, log, waf)...)
+			continue
+		}
+
 		payloadKeys := detection.GetPayloadKeysForContext(contextName)
 		if len(payloadKeys) == 0 {
 			continue

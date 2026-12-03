@@ -252,7 +252,9 @@ type Session struct {
 	dialogMu      sync.Mutex
 	expectedType  string
 	expectedValue string
+	expectAny     bool
 	dialogMatched bool
+	lastDialog    string
 
 	responseMu      sync.Mutex
 	lastNavResponse playwright.Response
@@ -264,9 +266,16 @@ func (s *Session) installDialogWatcher() {
 		dMsg := strings.TrimSpace(dialog.Message())
 
 		s.dialogMu.Lock()
+		s.lastDialog = dType + ": " + dMsg
 		expectedType := strings.ToLower(s.expectedType)
 		expectedValue := s.expectedValue
-		if expectedType != "" && strings.ToLower(dType) == expectedType && dMsg == expectedValue {
+		switch {
+		case s.expectAny && (dType == "alert" || dType == "confirm" || dType == "prompt"):
+			s.dialogMatched = true
+		case expectedType != "" && expectedType != "*any" &&
+			strings.ToLower(dType) == expectedType && dMsg == expectedValue:
+			s.dialogMatched = true
+		case expectedType == "*any" && (dType == "alert" || dType == "confirm" || dType == "prompt"):
 			s.dialogMatched = true
 		}
 		s.dialogMu.Unlock()
@@ -293,6 +302,23 @@ func (s *Session) ExpectDialog(dialogType string, value int) {
 	s.expectedType = dialogType
 	s.expectedValue = fmt.Sprintf("%d", value)
 	s.dialogMatched = false
+}
+
+// ExpectDialogAny arms the watcher for any script dialog (alert/confirm/prompt).
+// Used for payloads such as JSONP gadgets where the dialog message is not fixed.
+func (s *Session) ExpectDialogAny() {
+	s.dialogMu.Lock()
+	defer s.dialogMu.Unlock()
+	s.expectedType = "*any"
+	s.expectedValue = ""
+	s.dialogMatched = false
+}
+
+// LastDialogMessage returns the last intercepted dialog as "type: message".
+func (s *Session) LastDialogMessage() string {
+	s.dialogMu.Lock()
+	defer s.dialogMu.Unlock()
+	return s.lastDialog
 }
 
 // ClearDialog forgets the current dialog expectation.

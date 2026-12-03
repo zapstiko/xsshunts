@@ -18,6 +18,7 @@ import (
 	"github.com/zapstiko/xsshunts/crawler"
 	"github.com/zapstiko/xsshunts/csp"
 	"github.com/zapstiko/xsshunts/detection"
+	"github.com/zapstiko/xsshunts/generator"
 	"github.com/zapstiko/xsshunts/logger"
 	"github.com/zapstiko/xsshunts/models"
 	"github.com/zapstiko/xsshunts/parsers"
@@ -52,6 +53,18 @@ type cliOptions struct {
 	DelayMax        int
 	Threads         int
 	AutoSpeed       bool
+	PayloadFile     string
+	PayloadsXSSNow  bool
+	Generate        bool
+	GenContext      string
+	GenWAF          string
+	GenMaxLength    int
+	GenNoQuotes     bool
+	GenNoParens     bool
+	GenNoAngles     bool
+	GenNoSlash      bool
+	GenNoSemi       bool
+	GenCount        int
 	Scan            string
 	Wordlist        string
 	Mining          bool
@@ -96,6 +109,8 @@ func buildFlagSet() (*flag.FlagSet, *cliOptions) {
 	fs.StringVar(&o.RequestFile, "r", "", "raw request file")
 	fs.StringVar(&o.RequestFile, "request", "", "raw request file")
 	fs.StringVar(&o.RequestScheme, "request-scheme", "", "raw request scheme")
+	fs.StringVar(&o.PayloadFile, "payload-file", "", "custom payload file ('-' for stdin)")
+	fs.BoolVar(&o.PayloadsXSSNow, "payloads-xssnow", false, "use the embedded XSSNow community payload set")
 
 	fs.StringVar(&o.Browser, "b", "firefox", "browser engine")
 	fs.StringVar(&o.Browser, "browser", "firefox", "browser engine")
@@ -109,6 +124,17 @@ func buildFlagSet() (*flag.FlagSet, *cliOptions) {
 	fs.IntVar(&o.Threads, "threads", 1, "concurrency")
 	fs.IntVar(&o.Threads, "concurrency", 1, "concurrency")
 	fs.BoolVar(&o.AutoSpeed, "auto-speed", false, "probe target first and automatically reduce delays when safe")
+
+	fs.BoolVar(&o.Generate, "generate", false, "generate payloads and exit")
+	fs.StringVar(&o.GenContext, "gen-context", "html", "generator context (html|attr|js|url|css)")
+	fs.StringVar(&o.GenWAF, "gen-waf", "generic", "generator WAF evasion set (generic|cloudflare|akamai|aws|modsec)")
+	fs.IntVar(&o.GenMaxLength, "gen-maxlen", 0, "maximum generated payload length")
+	fs.BoolVar(&o.GenNoQuotes, "gen-no-quotes", false, "exclude payloads containing quotes")
+	fs.BoolVar(&o.GenNoParens, "gen-no-parens", false, "exclude payloads containing parentheses")
+	fs.BoolVar(&o.GenNoAngles, "gen-no-angles", false, "exclude payloads containing angle brackets")
+	fs.BoolVar(&o.GenNoSlash, "gen-no-slash", false, "exclude payloads containing slashes")
+	fs.BoolVar(&o.GenNoSemi, "gen-no-semi", false, "exclude payloads containing semicolons")
+	fs.IntVar(&o.GenCount, "gen-count", 10, "number of generated payloads to print")
 
 	fs.StringVar(&o.Scan, "scan", "get,post", "scan modules")
 	fs.StringVar(&o.Wordlist, "w", "", "wordlist file")
@@ -194,6 +220,8 @@ Target Options:
   -f, --file FILE               Load targets from file (one URL per line)
   -r, --request FILE            Raw HTTP request from Burp Suite ('-' reads stdin)
   --request-scheme http|https   Scheme for relative raw requests (default: auto)
+  --payload-file FILE           Custom payload file, one payload per line ('-' stdin)
+  --payloads-xssnow             Use the embedded XSSNow community payload set
 
 Browser & Engine Options:
   -b, --browser ENGINE          Browser engine: firefox, chromium, webkit (default: firefox)
@@ -204,6 +232,18 @@ Browser & Engine Options:
   --delay-max MS                Maximum request delay in ms (default: 5000)
   -t, --threads, --concurrency  Number of concurrent browser tabs/workers (1-5, default: 1)
   --auto-speed                  Probe target latency first and automatically raise scan speed
+
+Payload Generator Options:
+  --generate                    Generate payloads and exit
+  --gen-context CTX             Generator context: html, attr, js, url, css (default: html)
+  --gen-waf NAME                Evasion set: generic, cloudflare, akamai, aws, modsec
+  --gen-maxlen N                Maximum generated payload length
+  --gen-no-quotes               Exclude payloads containing quotes
+  --gen-no-parens               Exclude payloads containing parentheses
+  --gen-no-angles               Exclude payloads containing angle brackets
+  --gen-no-slash                Exclude payloads containing slashes
+  --gen-no-semi                 Exclude payloads containing semicolons
+  --gen-count N                 Number of generated payloads to print (default: 10)
 
 Scan Scope Options:
   --scan MODULES                Modules: get, post, path, fragment, header, csp, waf, all (default: get,post)
@@ -309,6 +349,28 @@ func run() int {
 		return 1
 	}
 
+	if opts.Generate {
+		out := generator.Generate(generator.Options{
+			Context:   opts.GenContext,
+			WAF:       opts.GenWAF,
+			NoQuotes:  opts.GenNoQuotes,
+			NoParens:  opts.GenNoParens,
+			NoAngles:  opts.GenNoAngles,
+			NoSlash:   opts.GenNoSlash,
+			NoSemi:    opts.GenNoSemi,
+			MaxLength: opts.GenMaxLength,
+			Count:     opts.GenCount,
+		})
+		if len(out) == 0 {
+			fmt.Fprintln(os.Stderr, "xsshunts: no payloads match the given restrictions")
+			return 1
+		}
+		for _, p := range out {
+			fmt.Println(p)
+		}
+		return 0
+	}
+
 	if handleShowOptions(opts) {
 		return 0
 	}
@@ -391,6 +453,37 @@ func run() int {
 		}
 		return 1
 	}
+
+	var customPayloads []string
+	if strings.TrimSpace(opts.PayloadFile) != "" {
+		var data []byte
+		var readErr error
+		if opts.PayloadFile == "-" {
+			data, readErr = io.ReadAll(os.Stdin)
+		} else {
+			data, readErr = os.ReadFile(opts.PayloadFile)
+		}
+		if readErr != nil {
+			fmt.Fprintf(os.Stderr, "xsshunts: error: could not read payload file: %v\n", readErr)
+			return 2
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			line = strings.TrimSpace(line)
+			if line != "" && !strings.HasPrefix(line, "#") {
+				customPayloads = append(customPayloads, line)
+			}
+		}
+		if !opts.Silent {
+			log.Info(fmt.Sprintf("loaded %d custom payload(s) from '%s'", len(customPayloads), opts.PayloadFile))
+		}
+	}
+	if opts.PayloadsXSSNow {
+		customPayloads = append(customPayloads, payloads.PayloadsXSSNow()...)
+		if !opts.Silent {
+			log.Info(fmt.Sprintf("XSSNow payload set enabled: %d payload(s) total", len(customPayloads)))
+		}
+	}
+	customPayloads = dedupeStrings(customPayloads)
 
 	customHeaders := parseCustomHeaders(opts.Headers)
 	if rawSpec != nil {
@@ -574,6 +667,8 @@ func run() int {
 		cfg.Cookies = targetCookies
 		cfg.CookieString = cookieHeader
 		cfg.UserAgent = targetUserAgent
+		cfg.CustomPayloads = customPayloads
+		cfg.PayloadsXSSNow = opts.PayloadsXSSNow
 		cfg.AutoSpeed = opts.AutoSpeed
 		cfg.Threads = threads
 		cfg.Crawl = opts.Crawl
