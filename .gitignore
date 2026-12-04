@@ -1,5 +1,4 @@
-# xsshunts / xsshunts-chromedp binaries (root-anchored so the Java package
-# directory com/xsshunts/ in burp-extension is not ignored)
+# xsshunts / xsshunts-chromedp binaries (root-anchored)
 /xsshunts
 /xsshunts-*
 !xsshunts_*.go

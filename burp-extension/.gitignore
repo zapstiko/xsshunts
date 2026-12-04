@@ -1,7 +1,0 @@
-build/
-build-test/
-libs/
-build.sources.txt
-manifest.txt
-*.jar
-!.gitignore

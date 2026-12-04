@@ -36,33 +36,6 @@ XSSHuntS is an automated multi-vector XSS scanner and auditor written in Go. It 
 
 ---
 
-## Burp Suite Extension
-
-XSSHuntS ships a **Java Burp Suite extension** (Montoya API) in
-[`burp-extension/`](burp-extension/) with feature parity to the CLI tool:
-
-- **Right-click scanning** — *Send to XSSHuntS* / *Send to XSSHuntS & Scan Now*
-  from Proxy, Site map and Repeater (the edited request in the Repeater
-  message editor becomes the scan target)
-- **Dialog-verified findings** — the tab drives the xsshunts engine
-  (`-r request.txt --scan all`) with a real headless browser; `DIALOG` rows are
-  confirmed XSS, plus mining/reflection candidates
-- **Native Burp scan check** — passive CSP weakness, JSONP-gadget-in-CSP and
-  WAF fingerprint issues; active reflection probes via insertion points
-- **Embedded JSONP gadget DB** (345 endpoints), HTTP/2 request normalization,
-  JSON/CSV export of all findings
-
-```bash
-cd burp-extension
-./build.sh                     # produces xsshunts-burp-extension-1.5.0.jar
-```
-
-Then Burp Suite → Extensions → Add → Java → select the JAR, and point the
-tab's *Engine binary* field at your `xsshunts` binary. See
-[`burp-extension/README.md`](burp-extension/README.md) for details.
-
----
-
 ## Audit Pipeline
 
 ```
