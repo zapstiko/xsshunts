@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 
 API_VERSION=2025.5
 GSON_VERSION=2.10.1
-OUT_JAR=xsshunts-burp-extension-1.6.0.jar
+OUT_JAR=xsshunts-burp-extension-1.6.1.jar
 
 mkdir -p libs build
 if [ ! -f "libs/montoya-api-${API_VERSION}.jar" ]; then
@@ -37,7 +37,7 @@ cp src/com/xsshunts/burp/jsonp/jsonp_gadgets.tsv build/com/xsshunts/burp/jsonp/j
 
 cat > manifest.txt <<EOF
 Implementation-Title: XSSHuntS Burp Suite Extension
-Implementation-Version: 1.6.0
+Implementation-Version: 1.6.1
 Main-Class: com.xsshunts.burp.XSSHuntSBurpExtension
 EOF
 
