@@ -31,9 +31,34 @@ XSSHuntS is an automated multi-vector XSS scanner and auditor written in Go. It 
 - **345 JSONP gadgets** — known JSONP endpoints auto-tested when their host is allowlisted by the target's CSP
 - **Automatic payload generation** — based on target analysis (detected WAF + injection contexts), evasion payloads are generated and tested automatically during every scan — no options needed
 - **Bypass payload set** — public X/Twitter & GitHub disclosures: SMIL `animate`/`discard`/`set`, CSS animation events, `iframe srcdoc`, `details`/`marquee`/`autofocus` events, SVG entity scripts, JS unicode escapes, `onafterscriptexecute`, video/audio sources, Brutelogic & 0xsobky universal polyglots, mXSS (`noscript`/`style`)
-- **Bypass payload set** — public X/Twitter & GitHub disclosures: SMIL `animate`/`discard`/`set`, CSS animation events, `iframe srcdoc`, `details`/`marquee`/`autofocus` events, SVG entity scripts, JS unicode escapes, `onafterscriptexecute`, video/audio sources, Brutelogic & 0xsobky universal polyglots, mXSS (`noscript`/`style`)
 - **Resilient setup** — if Playwright's download CDN is blocked, xsshunts bootstraps its driver from the npm registry and automatically uses an installed Chrome/Edge/Chromium, with fast launch timeouts instead of long hangs
 - **Two engines in one repo** — the main Playwright engine plus an experimental Chromium-only `chromedp` engine (`cmd/xsshunts-chromedp`)
+
+---
+
+## Burp Suite Extension
+
+XSSHuntS ships a **Java Burp Suite extension** (Montoya API) in
+[`burp-extension/`](burp-extension/) with feature parity to the CLI tool:
+
+- **Right-click scanning** — *Send to XSSHuntS* / *Send to XSSHuntS & Scan Now*
+  from Proxy, Repeater or Site map
+- **Dialog-verified findings** — the tab drives the xsshunts engine
+  (`-r request.txt --scan all`) with a real headless browser; `DIALOG` rows are
+  confirmed XSS, plus mining/reflection candidates
+- **Native Burp scan check** — passive CSP weakness, JSONP-gadget-in-CSP and
+  WAF fingerprint issues; active reflection probes via insertion points
+- **Embedded JSONP gadget DB** (345 endpoints), HTTP/2 request normalization,
+  JSON/CSV export of all findings
+
+```bash
+cd burp-extension
+./build.sh                     # produces xsshunts-burp-extension-1.5.0.jar
+```
+
+Then Burp Suite → Extensions → Add → Java → select the JAR, and point the
+tab's *Engine binary* field at your `xsshunts` binary. See
+[`burp-extension/README.md`](burp-extension/README.md) for details.
 
 ---
 
