@@ -93,25 +93,13 @@ xsshunts --update   # download, verify and replace in place
 
 ### Alternate Chromium engine (experimental)
 
-The repository also ships a Chromium-only engine built on `chromedp`, useful when Playwright browsers are unavailable but a local Chrome/Chromium is installed.
-
-Install from source:
+The repository also preserves a Chromium-only engine built on `chromedp`, useful when Playwright browsers are unavailable but a local Chrome/Chromium is installed:
 
 ```bash
-go install github.com/zapstiko/xsshunts/cmd/xsshunts-chromedp@latest
-# or from a clone:
-go install ./cmd/xsshunts-chromedp
+go build -o xsshunts-chromedp ./cmd/xsshunts-chromedp
+./xsshunts-chromedp -u "https://target.com/page?id=1" --scan get,post
 ```
 
-Or download a prebuilt `xsshunts-chromedp_1.4.1_*` binary from the releases.
-
-```bash
-xsshunts-chromedp -u "https://target.com/page?id=1" -b chrome --scan get,post
-```
-
-> Note: `go install github.com/zapstiko/xsshunts@latest` installs only the
-> primary `xsshunts` binary. The chromedp engine is a separate binary
-> (`cmd/xsshunts-chromedp`) and must be installed as shown above.
 > This engine is kept for reference/fallback. The Playwright binary is the primary, full-featured implementation.
 
 ---

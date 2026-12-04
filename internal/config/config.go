@@ -13,7 +13,7 @@ import (
 )
 
 // Version is the tool version.
-const Version = "1.4.1"
+const Version = "1.0.0"
 
 // Options holds every CLI option.
 type Options struct {
