@@ -23,15 +23,44 @@ import java.util.concurrent.TimeUnit;
  */
 public final class EngineRunner {
 
-    /** Root of the parsed engine JSON report. */
+    /**
+     * Root of the parsed engine JSON report. Handles every schema the engine
+     * family emits:
+     *
+     *  - main engine, full scan:      findings[] (xss==1 → dialog-verified),
+     *                                 parameters[], total_xss
+     *  - main engine, mining (-m):    reflected_parameters[]
+     *  - chromedp variant (cmd/...):  confirmed[] / candidates[]
+     */
     public static final class Report {
         public String mode;
         public List<String> waf_detected;
         public List<Finding> confirmed;
         public List<Finding> candidates;
 
-        // parameter_mining mode (-m) reports reflected parameters instead.
+        // main engine, full scan: xss==1 marks dialog-verified findings
+        public List<EngineFinding> findings;
+        public Integer total_xss;
+
+        // main engine, mining mode (-m)
         public List<ReflectedParam> reflected_parameters;
+    }
+
+    /** Entry of the main engine's "findings" array (models.XSSFinding). */
+    public static final class EngineFinding {
+        public int xss;                 // 1 = browser dialog verified
+        public double confidence;
+        public String context;
+        public String parameter;
+        public String endpoint;
+        public String request_url;
+        public String location;         // request method
+        public String payload_name;
+        public String payload_key;
+        public String payload_value;
+        public String proof_of_concept;
+        public String finding_uuid;
+        public String created_at;
     }
 
     /** Entry of the mining-mode "reflected_parameters" array. */
@@ -46,6 +75,38 @@ public final class EngineRunner {
         public String context;
         public String method;
         public String tag;
+    }
+
+    /** Maps an engine finding to the UI finding model. */
+    private static Finding toFinding(EngineFinding ef) {
+        Finding f = new Finding();
+        boolean verified = ef.xss == 1;
+        f.method = ef.location;
+        f.url = ef.request_url != null ? ef.request_url : ef.endpoint;
+        f.parameter = ef.parameter;
+        f.payload = ef.payload_value;
+        f.context = ef.context;
+        f.confirmation = verified ? "dialog" : "reflection";
+        f.dialog = verified ? "browser dialog" : null;
+        f.evidence = ef.payload_name;
+        f.severity = severityFromConfidence(ef.confidence, verified);
+        return f;
+    }
+
+    private static String severityFromConfidence(double confidence, boolean verified) {
+        if (!verified) {
+            return "low";
+        }
+        if (confidence >= 9.0) {
+            return "critical";
+        }
+        if (confidence >= 7.0) {
+            return "high";
+        }
+        if (confidence >= 5.0) {
+            return "medium";
+        }
+        return "low";
     }
 
     public record EngineResult(
@@ -158,16 +219,27 @@ public final class EngineRunner {
                 String json = Files.readString(reportFile, StandardCharsets.UTF_8);
                 Report parsed = new Gson().fromJson(json, Report.class);
                 if (parsed != null) {
+                    if (parsed.waf_detected != null) {
+                        waf.addAll(parsed.waf_detected);
+                    }
+                    // schema 1: chromedp variant (confirmed/candidates)
                     if (parsed.confirmed != null) {
                         confirmed.addAll(parsed.confirmed);
                     }
                     if (parsed.candidates != null) {
                         candidates.addAll(parsed.candidates);
                     }
-                    if (parsed.waf_detected != null) {
-                        waf.addAll(parsed.waf_detected);
+                    // schema 2: main engine full scan (findings[] with xss flag)
+                    if (confirmed.isEmpty() && candidates.isEmpty() && parsed.findings != null) {
+                        for (EngineFinding ef : parsed.findings) {
+                            if (ef.xss == 1) {
+                                confirmed.add(toFinding(ef));
+                            } else {
+                                candidates.add(toFinding(ef));
+                            }
+                        }
                     }
-                    // mining mode (-m): map reflected parameters to candidates
+                    // schema 3: main engine mining mode (-m, reflected_parameters)
                     if (confirmed.isEmpty() && candidates.isEmpty() && parsed.reflected_parameters != null) {
                         for (ReflectedParam rp : parsed.reflected_parameters) {
                             Finding f = new Finding();

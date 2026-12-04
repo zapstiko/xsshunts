@@ -36,7 +36,7 @@ cd burp-extension
 ./build.sh          # needs JDK 17+; deps are downloaded from Maven Central
 ```
 
-Produces `xsshunts-burp-extension-1.5.1.jar` (Gson is shaded in).
+Produces `xsshunts-burp-extension-1.5.2.jar` (Gson is shaded in).
 
 ## Install in Burp Suite
 
@@ -50,7 +50,7 @@ Produces `xsshunts-burp-extension-1.5.1.jar` (Gson is shaded in).
 
    The engine needs a Playwright browser (`xsshunts --install-browsers`).
 3. Burp Suite → *Extensions* → *Installed* → *Add* → *Extension type: Java* →
-   select `xsshunts-burp-extension-1.5.1.jar`.
+   select `xsshunts-burp-extension-1.5.2.jar`.
 4. Open the **XSSHuntS** tab, point *Engine binary* at the `xsshunts` binary
    (kept in Burp preferences), optionally switch *Scheme* / *Timeout(s)* /
    *Mining/reflection-only (-m)*.
