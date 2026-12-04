@@ -10,7 +10,9 @@ Developer - Abu Raihan Biswas (zapstiko) — https://github.com/zapstiko/xsshunt
 ## Features
 
 - **Suite tab ("XSSHuntS")** — scan queue, live log, findings table, JSON/CSV export.
-- **Right-click integration** — send requests from Proxy/Repeater/Site map:
+- **Right-click integration** — send requests from Proxy history, Site map and
+  **Repeater**: right-click inside a Repeater message editor and the request
+  currently shown (including your manual edits) becomes the scan target:
   *Send to XSSHuntS* / *Send to XSSHuntS & Scan Now*.
 - **Native active scan check** — reflection probe payloads through Burp insertion
   points (reports tentative reflection issues during Burp's own active scan).
@@ -34,7 +36,7 @@ cd burp-extension
 ./build.sh          # needs JDK 17+; deps are downloaded from Maven Central
 ```
 
-Produces `xsshunts-burp-extension-1.5.0.jar` (Gson is shaded in).
+Produces `xsshunts-burp-extension-1.5.1.jar` (Gson is shaded in).
 
 ## Install in Burp Suite
 
@@ -48,7 +50,7 @@ Produces `xsshunts-burp-extension-1.5.0.jar` (Gson is shaded in).
 
    The engine needs a Playwright browser (`xsshunts --install-browsers`).
 3. Burp Suite → *Extensions* → *Installed* → *Add* → *Extension type: Java* →
-   select `xsshunts-burp-extension-1.5.0.jar`.
+   select `xsshunts-burp-extension-1.5.1.jar`.
 4. Open the **XSSHuntS** tab, point *Engine binary* at the `xsshunts` binary
    (kept in Burp preferences), optionally switch *Scheme* / *Timeout(s)* /
    *Mining/reflection-only (-m)*.

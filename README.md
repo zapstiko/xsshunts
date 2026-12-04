@@ -42,7 +42,8 @@ XSSHuntS ships a **Java Burp Suite extension** (Montoya API) in
 [`burp-extension/`](burp-extension/) with feature parity to the CLI tool:
 
 - **Right-click scanning** — *Send to XSSHuntS* / *Send to XSSHuntS & Scan Now*
-  from Proxy, Repeater or Site map
+  from Proxy, Site map and Repeater (the edited request in the Repeater
+  message editor becomes the scan target)
 - **Dialog-verified findings** — the tab drives the xsshunts engine
   (`-r request.txt --scan all`) with a real headless browser; `DIALOG` rows are
   confirmed XSS, plus mining/reflection candidates

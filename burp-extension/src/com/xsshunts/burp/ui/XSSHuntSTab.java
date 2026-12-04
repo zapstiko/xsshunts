@@ -219,7 +219,13 @@ public final class XSSHuntSTab {
 
     /** Adds Burp request/responses to the scan queue (thread-safe). */
     public void enqueue(List<HttpRequestResponse> requestResponses) {
+        enqueue(requestResponses, "Burp");
+    }
+
+    /** Adds Burp request/responses to the scan queue, tagging the source tool. */
+    public void enqueue(List<HttpRequestResponse> requestResponses, String source) {
         SwingUtilities.invokeLater(() -> {
+            int added = 0;
             for (HttpRequestResponse rr : requestResponses) {
                 try {
                     String url = rr.request() == null ? "" : rr.request().url();
@@ -232,11 +238,12 @@ public final class XSSHuntSTab {
                     QueuedRequest q = new QueuedRequest(method, url, scheme, RawRequests.normalize(raw));
                     queue.add(q);
                     queueModel.addRow(new Object[]{q.id, q.method, q.url});
+                    added++;
                 } catch (Exception e) {
                     log("queue error: " + e.getMessage());
                 }
             }
-            log("queued " + requestResponses.size() + " request(s); queue=" + queue.size());
+            log("queued " + added + " request(s) from " + source + "; queue=" + queue.size());
         });
     }
 
