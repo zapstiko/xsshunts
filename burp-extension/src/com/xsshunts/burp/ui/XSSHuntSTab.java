@@ -80,7 +80,14 @@ public final class XSSHuntSTab {
 
     public XSSHuntSTab(MontoyaApi api) {
         this.api = api;
-        engineField.setText(persistGet("engine.path", "xsshunts"));
+        String saved = persistGet("engine.path", "");
+        engineField.setText(saved == null || saved.isBlank() ? "xsshunts" : saved);
+        // Burp's GUI process often has a minimal PATH (macOS: /usr/bin:/bin),
+        // so resolve a real absolute path up-front if we can find one.
+        Path detected = resolveEngine(false);
+        if (detected != null) {
+            engineField.setText(detected.toString());
+        }
         timeoutField.setText(persistGet("engine.timeout", "900"));
         schemeBox.setSelectedItem(persistGet("engine.scheme", "auto"));
         noBrowserBox.setSelected("true".equals(persistGet("engine.nobrowser", "false")));
@@ -254,6 +261,70 @@ public final class XSSHuntSTab {
         return "https";
     }
 
+    /**
+     * Resolves the engine binary to an executable path.
+     *
+     * Burp's GUI process inherits a minimal PATH (macOS: /usr/bin:/bin etc.),
+     * so a bare "xsshunts" would fail to exec. This probes the well-known
+     * install locations (~/go/bin, /usr/local/bin, /opt/homebrew/bin, ...,
+     * plus every directory on PATH) and returns the first hit.
+     *
+     * @param strict true = the field must resolve (used when scanning);
+     *               false = best-effort detection for startup auto-fill.
+     */
+    private Path resolveEngine(boolean strict) {
+        String field = engineField.getText().trim();
+        String expanded = expandHome(field.isEmpty() ? "xsshunts" : field);
+        Path requested = Path.of(expanded);
+
+        if (requested.isAbsolute() || field.contains("/") || field.contains("\\")) {
+            if (isExecutable(requested)) {
+                return requested;
+            }
+            return null;
+        }
+
+        // Bare name: search common dirs, then PATH. When strict, a bare name
+        // is still resolved to an absolute path so ProcessBuilder cannot fail
+        // on Burp's minimal PATH.
+        List<Path> dirs = new ArrayList<>();
+        String home = System.getProperty("user.home");
+        dirs.add(Path.of(home, "go", "bin"));
+        dirs.add(Path.of("/usr/local/bin"));
+        dirs.add(Path.of("/opt/homebrew/bin"));
+        dirs.add(Path.of(home, ".local", "bin"));
+        String pathEnv = System.getenv("PATH");
+        if (pathEnv != null) {
+            for (String d : pathEnv.split(java.io.File.pathSeparator)) {
+                if (!d.isBlank()) {
+                    dirs.add(Path.of(d));
+                }
+            }
+        }
+        for (Path dir : dirs) {
+            Path candidate = dir.resolve(requested.getFileName().toString());
+            if (isExecutable(candidate)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isExecutable(Path p) {
+        try {
+            return Files.isRegularFile(p) && Files.isExecutable(p);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static String expandHome(String s) {
+        if (s.equals("~") || s.startsWith("~/")) {
+            return System.getProperty("user.home") + s.substring(1);
+        }
+        return s;
+    }
+
     private void clearQueue() {
         queue.clear();
         queueModel.setRowCount(0);
@@ -280,16 +351,25 @@ public final class XSSHuntSTab {
             log("queue is empty - right-click requests in Proxy/Repeater and choose XSSHuntS");
             return;
         }
-        Path binary = Path.of(engineField.getText().trim());
-        if (!binary.toString().contains("/") && !binary.toString().contains("\\")) {
-            // bare name: rely on PATH lookup by ProcessBuilder
-        } else if (!Files.exists(binary)) {
+        Path binary = resolveEngine(true);
+        if (binary == null) {
             scanning.set(false);
-            JOptionPane.showMessageDialog(panel,
-                    "Engine binary not found:\n" + binary,
-                    "XSSHuntS", JOptionPane.ERROR_MESSAGE);
+            String field = engineField.getText().trim();
+            String message = field.isEmpty() || "xsshunts".equals(field)
+                    ? "The xsshunts engine binary was not found.\n\n"
+                        + "Install it:\n"
+                        + "  go install github.com/zapstiko/xsshunts@latest\n"
+                        + "Install browser drivers:\n"
+                        + "  xsshunts --install-browsers\n\n"
+                        + "Then set 'Engine binary' in this tab to the full path, e.g.\n"
+                        + "  " + System.getProperty("user.home") + "/go/bin/xsshunts"
+                    : "Engine binary not found or not executable:\n" + field + "\n\n"
+                        + "Check the path in the 'Engine binary' field.";
+            JOptionPane.showMessageDialog(panel, message, "XSSHuntS", JOptionPane.ERROR_MESSAGE);
             return;
         }
+        engineField.setText(binary.toString());
+        persistSettings();
         runner = new EngineRunner(binary);
         boolean noBrowser = noBrowserBox.isSelected();
         long parsedTimeout = 900;

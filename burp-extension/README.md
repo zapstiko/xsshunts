@@ -36,7 +36,7 @@ cd burp-extension
 ./build.sh          # needs JDK 17+; deps are downloaded from Maven Central
 ```
 
-Produces `xsshunts-burp-extension-1.5.2.jar` (Gson is shaded in).
+Produces `xsshunts-burp-extension-1.5.3.jar` (Gson is shaded in).
 
 ## Install in Burp Suite
 
@@ -50,7 +50,7 @@ Produces `xsshunts-burp-extension-1.5.2.jar` (Gson is shaded in).
 
    The engine needs a Playwright browser (`xsshunts --install-browsers`).
 3. Burp Suite → *Extensions* → *Installed* → *Add* → *Extension type: Java* →
-   select `xsshunts-burp-extension-1.5.2.jar`.
+   select `xsshunts-burp-extension-1.5.3.jar`.
 4. Open the **XSSHuntS** tab, point *Engine binary* at the `xsshunts` binary
    (kept in Burp preferences), optionally switch *Scheme* / *Timeout(s)* /
    *Mining/reflection-only (-m)*.
@@ -74,3 +74,24 @@ Produces `xsshunts-burp-extension-1.5.2.jar` (Gson is shaded in).
   use *Mining/reflection-only (-m)* for fast recon of reflected parameters.
 - The passive/active Burp scan check is independent of the engine and is safe
   to run through Burp's normal scan workflow.
+
+## Troubleshooting
+
+**"The xsshunts engine binary was not found" / `Cannot run program ""`**
+
+Burp's GUI process inherits a minimal PATH (macOS: `/usr/bin:/bin`), so a bare
+`xsshunts` name often cannot be executed from inside Burp. The extension
+auto-detects the binary in `~/go/bin`, `/usr/local/bin`, `/opt/homebrew/bin`,
+`~/.local/bin` and every `PATH` directory at startup and before each scan, and
+fills the *Engine binary* field with the absolute path. If it lives somewhere
+else, set the full path manually, e.g. `/Users/you/go/bin/xsshunts`.
+
+Install steps:
+
+```bash
+go install github.com/zapstiko/xsshunts@latest
+xsshunts --install-browsers    # one-time Playwright browser setup
+```
+
+**Engine errors during scan** appear in the log with the engine's stderr tail —
+missing browser drivers are the usual cause (`xsshunts --install-browsers`).
