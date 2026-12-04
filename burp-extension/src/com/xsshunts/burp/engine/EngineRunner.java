@@ -125,12 +125,33 @@ public final class EngineRunner {
         this.binary = binary;
     }
 
+    /** Strips ANSI color/escape sequences from an engine output line. */
+    static String cleanLine(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        return raw
+                .replaceAll("\u001B\\[[0-9;]*[A-Za-z]", "")   // CSI (colors, cursor)
+                .replaceAll("\u001B\\][^\u0007]*\u0007", "")  // OSC (title)
+                .replace("\u0007", "")
+                .replace("\r", "");
+    }
+
     public void stop() {
         Process p = current;
         if (p != null) {
             p.descendants().forEach(ProcessHandle::destroyForcibly);
             p.destroyForcibly();
         }
+    }
+
+    /**
+     * Runs the engine against a raw request and parses its JSON report.
+     * Convenience overload without live output streaming.
+     */
+    public EngineResult scan(String rawRequest, String scheme, boolean miningOnly, long timeoutSec)
+            throws IOException, InterruptedException {
+        return scan(rawRequest, scheme, miningOnly, timeoutSec, null);
     }
 
     /**
@@ -146,8 +167,12 @@ public final class EngineRunner {
      * @param scheme     "http", "https" or "" (auto).
      * @param miningOnly mining + reflection analysis only (-m), no payload testing.
      * @param timeoutSec maximum wall time for the whole engine run.
+     * @param outputLine if non-null, receives every cleaned engine output line
+     *                   (stdout + stderr) as it is produced, for live verbose
+     *                   display in the UI.
      */
-    public EngineResult scan(String rawRequest, String scheme, boolean miningOnly, long timeoutSec)
+    public EngineResult scan(String rawRequest, String scheme, boolean miningOnly, long timeoutSec,
+                             java.util.function.Consumer<String> outputLine)
             throws IOException, InterruptedException {
         Path dir = Files.createTempDirectory("xsshunts-burp-");
         Path requestFile = dir.resolve("request.txt");
@@ -180,17 +205,73 @@ public final class EngineRunner {
         current = process;
 
         StringBuilder stderr = new StringBuilder();
+        StringBuilder outBuf = new StringBuilder();
+        StringBuilder errBuf = new StringBuilder();
+
+        // Feeds complete lines (ANSI-stripped) to the callback; keeps the
+        // last 64 KB of stderr for error reporting.
+        final java.util.function.Consumer<String> emit = line -> {
+            String cleaned = cleanLine(line);
+            if (cleaned.isBlank()) {
+                return;
+            }
+            if (outputLine != null) {
+                try {
+                    outputLine.accept(cleaned);
+                } catch (Exception ignored) {
+                }
+            }
+        };
+
+        Thread outDrain = new Thread(() -> {
+            try (var in = process.getInputStream()) {
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    for (int i = 0; i < n; i++) {
+                        if (buf[i] == '\n') {
+                            emit.accept(outBuf.toString());
+                            outBuf.setLength(0);
+                        } else {
+                            outBuf.append((char) (buf[i] & 0xFF));
+                        }
+                    }
+                }
+                if (outBuf.length() > 0) {
+                    emit.accept(outBuf.toString());
+                    outBuf.setLength(0);
+                }
+            } catch (IOException ignored) {
+            }
+        });
+        outDrain.setDaemon(true);
+        outDrain.start();
+
         Thread errDrain = new Thread(() -> {
             try (var in = process.getErrorStream()) {
                 byte[] buf = new byte[4096];
                 int n;
                 while ((n = in.read(buf)) > 0) {
+                    String chunk = new String(buf, 0, n, StandardCharsets.UTF_8);
                     synchronized (stderr) {
-                        stderr.append(new String(buf, 0, n, StandardCharsets.UTF_8));
+                        stderr.append(chunk);
                         if (stderr.length() > 64 * 1024) {
                             stderr.delete(0, stderr.length() - 64 * 1024);
                         }
                     }
+                    for (int i = 0; i < chunk.length(); i++) {
+                        char c = chunk.charAt(i);
+                        if (c == '\n') {
+                            emit.accept(errBuf.toString());
+                            errBuf.setLength(0);
+                        } else {
+                            errBuf.append(c);
+                        }
+                    }
+                }
+                if (errBuf.length() > 0) {
+                    emit.accept(errBuf.toString());
+                    errBuf.setLength(0);
                 }
             } catch (IOException ignored) {
             }
@@ -210,6 +291,7 @@ public final class EngineRunner {
 
         int exitCode = timedOut ? -1 : process.exitValue();
         errDrain.join(2000);
+        outDrain.join(2000);
 
         List<Finding> confirmed = new ArrayList<>();
         List<Finding> candidates = new ArrayList<>();

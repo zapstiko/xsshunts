@@ -297,31 +297,44 @@ func run() int {
 	if opts.InstallBrowsers {
 		fmt.Println("[*] installing Playwright runtime and browser engines...")
 		if err := browser.InstallBrowsers("firefox", "chromium", "webkit"); err == nil {
-			fmt.Println("[+] browser engines installed")
-			return 0
+			fmt.Println("[+] Playwright browser engines installed (firefox, chromium, webkit)")
 		} else {
-			fmt.Printf("[!] browser engine download failed: %v\n", err)
+			// A blocked/unreachable Playwright CDN is an expected, recoverable
+			// condition: the driver comes from npm and an installed Chrome,
+			// Edge or Chromium is used for rendering. Not an error.
+			fmt.Printf("[*] engine downloads unavailable (%v)\n", err)
+			fmt.Println("[*] continuing with the npm driver fallback...")
 		}
 
-		fmt.Println("[*] trying the npm driver fallback...")
 		driverDir, err := browser.EnsureRuntime()
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "xsshunts: error: could not set up the Playwright runtime: %v\n", err)
 			return 1
 		}
-		if chrome := browser.SystemChromePath(); chrome != "" {
-			if driverDir != "" {
-				fmt.Println("[+] Playwright driver is ready (bootstrapped from the npm registry).")
-			} else {
-				fmt.Println("[+] Playwright driver is ready.")
-			}
-			fmt.Printf("[+] Found installed browser: %s\n", chrome)
-			fmt.Println("[+] xsshunts will use it automatically when a Playwright engine is unavailable.")
-			return 0
+		if driverDir != "" {
+			fmt.Println("[+] Playwright driver is ready (bootstrapped from the npm registry).")
+		} else {
+			fmt.Println("[+] Playwright driver is ready.")
 		}
-		fmt.Fprintln(os.Stderr, "xsshunts: error: browser downloads are blocked and no installed Chrome/Edge/Chromium was found.")
-		fmt.Fprintln(os.Stderr, "Install Google Chrome (or set XSSHUNTS_BROWSER_PATH) and run --install-browsers again.")
-		return 1
+
+		// Verify the setup end to end: launch a headless browser exactly the
+		// way a scan would (Playwright engine, or an installed Chrome/Edge as
+		// fallback). This is what makes "ready" trustworthy.
+		fmt.Println("[*] verifying browser setup with a test launch...")
+		m := browser.NewManager("chromium", true, 20000, nil, nil)
+		if err := m.Start(); err != nil {
+			fmt.Fprintf(os.Stderr, "xsshunts: error: browser setup verification failed: %v\n", err)
+			fmt.Fprintln(os.Stderr, "Install Google Chrome (or set XSSHUNTS_BROWSER_PATH) and run --install-browsers again.")
+			return 1
+		}
+		m.Close()
+		if m.FallbackNotice != "" {
+			fmt.Printf("[+] %s\n", m.FallbackNotice)
+		} else if chrome := browser.SystemChromePath(); chrome != "" {
+			fmt.Printf("[+] Installed browser available: %s\n", chrome)
+		}
+		fmt.Println("[+] Browser setup verified - xsshunts is ready to scan.")
+		return 0
 	}
 
 	if handleShowOptions(opts) {

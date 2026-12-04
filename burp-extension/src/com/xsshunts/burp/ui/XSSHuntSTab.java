@@ -73,6 +73,7 @@ public final class XSSHuntSTab {
     private final JTextField engineField = new JTextField("xsshunts", 28);
     private final JComboBox<String> schemeBox = new JComboBox<>(new String[]{"auto", "https", "http"});
     private final JCheckBox noBrowserBox = new JCheckBox("Mining/reflection-only (-m)");
+    private final JCheckBox verboseBox = new JCheckBox("Verbose engine output (payloads)");
     private final JTextField timeoutField = new JTextField("900", 5);
     private final AtomicBoolean scanning = new AtomicBoolean(false);
     private EngineRunner runner;
@@ -91,6 +92,7 @@ public final class XSSHuntSTab {
         timeoutField.setText(persistGet("engine.timeout", "900"));
         schemeBox.setSelectedItem(persistGet("engine.scheme", "auto"));
         noBrowserBox.setSelected("true".equals(persistGet("engine.nobrowser", "false")));
+        verboseBox.setSelected(!"false".equals(persistGet("engine.verbose", "true")));
         buildUi();
     }
 
@@ -113,6 +115,7 @@ public final class XSSHuntSTab {
         controls.add(new JLabel("Timeout(s):"));
         controls.add(timeoutField);
         controls.add(noBrowserBox);
+        controls.add(verboseBox);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         JButton scanBtn = new JButton("Scan Queue");
@@ -390,6 +393,14 @@ public final class XSSHuntSTab {
 
     private void runScan(List<QueuedRequest> snapshot, EngineRunner engineRunner,
                          boolean noBrowser, long timeout) {
+        // Live engine output (payload lines, reflections, contexts) into the log.
+        java.util.function.Consumer<String> outputLine = verboseBox.isSelected()
+                ? line -> {
+                    if (engineLineWanted(line)) {
+                        logEngine(line);
+                    }
+                }
+                : null;
         try {
             for (QueuedRequest q : snapshot) {
                 if (!scanning.get()) {
@@ -400,7 +411,7 @@ public final class XSSHuntSTab {
                 EngineRunner.EngineResult result;
                 try {
                     result = engineRunner.scan(q.rawRequest, "auto".equals(q.scheme) ? "" : q.scheme,
-                            noBrowser, timeout);
+                            noBrowser, timeout, outputLine);
                 } catch (Exception e) {
                     log("[" + q.id + "] engine error: " + e.getMessage());
                     continue;
@@ -530,6 +541,34 @@ public final class XSSHuntSTab {
 
     // --------------------------------------------------------------- Misc
 
+    /** True for engine output lines worth showing (skips banner art). */
+    private static boolean engineLineWanted(String line) {
+        for (char c : "│─╭╮╰╯├┤┬┴┌┐└┘═║╔╗╚╝╠╣╦╩".toCharArray()) {
+            if (line.indexOf(c) >= 0) {
+                return false;
+            }
+        }
+        String t = line.trim();
+        return !t.startsWith("Usage:")
+                && !t.startsWith("xsshunts -")
+                && !t.toLowerCase().startsWith("example");
+    }
+
+    /** Appends an engine output line to the tab log (tab only, no Burp event log). */
+    private void logEngine(String line) {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                if (logArea.getDocument().getLength() > 500_000) {
+                    logArea.setText("[log truncated]\n");
+                }
+                String time = new SimpleDateFormat("HH:mm:ss").format(new Date());
+                logArea.append("[" + time + "] [engine] " + line + "\n");
+                logArea.setCaretPosition(logArea.getDocument().getLength());
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
     private void log(String line) {
         SwingUtilities.invokeLater(() -> {
             String time = new SimpleDateFormat("HH:mm:ss").format(new Date());
@@ -544,6 +583,7 @@ public final class XSSHuntSTab {
         persistSet("engine.timeout", timeoutField.getText().trim());
         persistSet("engine.scheme", String.valueOf(schemeBox.getSelectedItem()));
         persistSet("engine.nobrowser", String.valueOf(noBrowserBox.isSelected()));
+        persistSet("engine.verbose", String.valueOf(verboseBox.isSelected()));
     }
 
     private String persistGet(String key, String def) {

@@ -41,9 +41,21 @@ public final class HarnessTest {
             throw new AssertionError("host header missing after http2 normalization");
         }
 
-        // 3) run the engine against the local target (reflection-only, fast)
+        // 3) run the engine against the local target (reflection-only, fast),
+        //    streaming live output lines like the Burp tab does
         EngineRunner runner = new EngineRunner(Path.of(binary));
-        EngineRunner.EngineResult result = runner.scan(normalizedH2, "http", true, 120);
+        java.util.List<String> seen = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        EngineRunner.EngineResult result = runner.scan(normalizedH2, "http", true, 120,
+                line -> {
+                    seen.add(line);
+                    if (line.contains("Payload") || line.contains("testing parameter") || line.contains("reflects")) {
+                        System.out.println("ENGINE| " + line);
+                    }
+                });
+
+        if (seen.isEmpty()) {
+            throw new AssertionError("expected verbose engine output lines");
+        }
 
         System.out.println("--- engine result ---");
         System.out.println("exit=" + result.exitCode()
