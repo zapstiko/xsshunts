@@ -498,7 +498,6 @@ The npm driver fallback requires Node.js and access to `registry.npmjs.org`. Whe
 ## Credits
 
 - Created and maintained by [zapstiko](https://github.com/zapstiko).
-- Inspired by [XSSRush](https://github.com/N45HT/XSSRush) by [N45HT](https://github.com/N45HT).
 - Browser automation: [playwright-community/playwright-go](https://github.com/playwright-community/playwright-go).
 - Alternate engine: [chromedp](https://github.com/chromedp/chromedp).
 
