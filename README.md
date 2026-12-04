@@ -27,7 +27,7 @@ XSSHuntS is an automated multi-vector XSS scanner and auditor written in Go. It 
 - **Auto-speed** — a first-check latency probe automatically raises scan speed on fast targets (100ms floor); WAF/rate-limit auto-throttling still protects against blocking (`--auto-speed`)
 - **CSP analysis & bypass** — detects enforced/report-only CSP (headers + meta), flags weaknesses, lists applicable bypass techniques, and actively tests dialog-confirmed bypasses such as nonce reuse, `data:` scripts, AngularJS CDN gadgets and inline execution (`--scan csp`, `--show-csp`)
 - **Burp Suite request import** — scan raw HTTP requests exported from Burp Suite (`-r request.txt`), reusing their headers, cookies, query parameters and urlencoded form fields
-- **Community payload database** — 1000+ payloads included in every scan by default, alongside custom payload files (`--payload-file payloads.txt`)
+- **Community payload database** — 935 payloads included in every scan by default (889 community + built-in bypass set), alongside custom payload files (`--payload-file payloads.txt`)
 - **345 JSONP gadgets** — known JSONP endpoints auto-tested when their host is allowlisted by the target's CSP
 - **Automatic payload generation** — based on target analysis (detected WAF + injection contexts), evasion payloads are generated and tested automatically during every scan — no options needed
 - **Bypass payload set** — public X/Twitter & GitHub disclosures: SMIL `animate`/`discard`/`set`, CSS animation events, `iframe srcdoc`, `details`/`marquee`/`autofocus` events, SVG entity scripts, JS unicode escapes, `onafterscriptexecute`, video/audio sources, Brutelogic & 0xsobky universal polyglots, mXSS (`noscript`/`style`)
@@ -242,7 +242,7 @@ xsshunts -u "https://target.com" --auto-speed -t 3 --scan get,post
 
 ### 18. Community payload database & custom payload files
 
-A community payload database (1000+ payloads) is **built into every scan by default**. Custom payload files are also supported:
+A community payload database (889 payloads + the built-in bypass set = 935) is **built into every scan by default**. Custom payload files are also supported:
 
 ```bash
 # Use your own payload file (one payload per line, '#' comments)
@@ -358,7 +358,7 @@ Output & Reporting Options:
 ├── wordlists/              Embedded parameter wordlist
 ├── generator/              Restriction-aware payload generator
 ├── payloads/community_payloads.json
-│                           Community payload database (1000+)
+│                           Community payload database (889 + built-in set)
 └── output/                 Default report directory
 ```
 

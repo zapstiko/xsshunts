@@ -477,20 +477,28 @@ func run() int {
 	excludeHeaders := parseHeaderList(opts.ExcludeHeaders)
 
 	exePath, err := os.Executable()
-	baseDir := "."
+	exeDir := "."
 	if err == nil {
-		baseDir = filepath.Dir(exePath)
+		exeDir = filepath.Dir(exePath)
+	}
+
+	// Relative report paths resolve against the user's working directory
+	// (standard CLI behavior), not the binary's location.
+	cwd, cwdErr := os.Getwd()
+	outputBase := "."
+	if cwdErr == nil {
+		outputBase = cwd
 	}
 
 	var resolvedOutput string
 	if strings.TrimSpace(opts.Output) != "" {
-		resolvedOutput = resolveOutputPath(opts.Output, baseDir)
+		resolvedOutput = resolveOutputPath(opts.Output, outputBase)
 	}
 
 	var resolvedWordlist string
 	var wordlistParams []string
 	if strings.TrimSpace(opts.Wordlist) != "" {
-		wlPath, ok := resolveWordlistPath(opts.Wordlist, baseDir)
+		wlPath, ok := resolveWordlistPath(opts.Wordlist, exeDir)
 		if !ok {
 			log.Error(fmt.Sprintf("wordlist file not found: '%s'", opts.Wordlist))
 			return 1
@@ -642,7 +650,7 @@ func run() int {
 	}
 
 	prepareCookiesAndHeaders := func(targetURL string) ([]models.CookieEntry, string, map[string]string) {
-		cookies, cookieHeader := loadCookiesConfig(opts.Cookie, opts.CookieFile, baseDir, targetURL)
+		cookies, cookieHeader := loadCookiesConfig(opts.Cookie, opts.CookieFile, exeDir, targetURL)
 		if len(requestCookies) > 0 {
 			cookies = mergeCookieEntries(requestCookies, cookies)
 			cookieHeader = cookieHeaderFromEntries(cookies)
@@ -828,8 +836,14 @@ func handleShowOptions(opts *cliOptions) bool {
 	handled := false
 	if opts.ShowPayloads {
 		handled = true
+		fmt.Println("=== built-in payload knowledge base ===")
 		for _, p := range payloads.AllPayloads() {
 			fmt.Println(p.Payload)
+		}
+		community := payloads.CommunityPayloads()
+		fmt.Printf("=== community payload database (%d) ===\n", len(community))
+		for _, p := range community {
+			fmt.Println(p)
 		}
 	}
 	if opts.ShowHeaders {

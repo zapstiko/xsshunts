@@ -14,7 +14,7 @@ type communityEntry struct {
 }
 
 // CommunityPayloads returns the built-in community payload database
-// (1000+ payloads collected from public security research disclosures).
+// (889 payloads collected from public security research disclosures).
 func CommunityPayloads() []string {
 	var entries []communityEntry
 	if err := json.Unmarshal(rawCommunity, &entries); err != nil {
