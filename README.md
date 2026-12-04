@@ -32,7 +32,6 @@ XSSHuntS is an automated multi-vector XSS scanner and auditor written in Go. It 
 - **Automatic payload generation** — based on target analysis (detected WAF + injection contexts), evasion payloads are generated and tested automatically during every scan — no options needed
 - **Bypass payload set** — public X/Twitter & GitHub disclosures: SMIL `animate`/`discard`/`set`, CSS animation events, `iframe srcdoc`, `details`/`marquee`/`autofocus` events, SVG entity scripts, JS unicode escapes, `onafterscriptexecute`, video/audio sources, Brutelogic & 0xsobky universal polyglots, mXSS (`noscript`/`style`)
 - **Resilient setup** — if Playwright's download CDN is blocked, xsshunts bootstraps its driver from the npm registry and automatically uses an installed Chrome/Edge/Chromium, with fast launch timeouts instead of long hangs
-- **Two engines in one repo** — the main Playwright engine plus an experimental Chromium-only `chromedp` engine (`cmd/xsshunts-chromedp`)
 
 ---
 
@@ -90,17 +89,6 @@ Keep the binary current at any time with:
 ```bash
 xsshunts --update   # download, verify and replace in place
 ```
-
-### Alternate Chromium engine (experimental)
-
-The repository also preserves a Chromium-only engine built on `chromedp`, useful when Playwright browsers are unavailable but a local Chrome/Chromium is installed:
-
-```bash
-go build -o xsshunts-chromedp ./cmd/xsshunts-chromedp
-./xsshunts-chromedp -u "https://target.com/page?id=1" --scan get,post
-```
-
-> This engine is kept for reference/fallback. The Playwright binary is the primary, full-featured implementation.
 
 ---
 
@@ -371,8 +359,6 @@ Output & Reporting Options:
 ├── generator/              Restriction-aware payload generator
 ├── payloads/community_payloads.json
 │                           Community payload database (1000+)
-├── internal/ + cmd/xsshunts-chromedp/
-│                           Alternate Chromium-only engine (experimental)
 └── output/                 Default report directory
 ```
 
@@ -492,13 +478,12 @@ XSSHUNTS_BROWSER_PATH="/path/to/chrome" xsshunts -u "https://target.com"
 XSSHUNTS_LAUNCH_TIMEOUT_MS=8000 xsshunts -u "https://target.com"
 ```
 
-The npm driver fallback requires Node.js and access to `registry.npmjs.org`. When no Playwright engine and no system Chromium-based browser are available, install Google Chrome or use the Node-free `xsshunts-chromedp` binary.
+The npm driver fallback requires Node.js and access to `registry.npmjs.org`. When no Playwright engine and no system Chromium-based browser are available, install Google Chrome.
 
 ## Credits
 
 - Created and maintained by [zapstiko](https://github.com/zapstiko).
 - Browser automation: [playwright-community/playwright-go](https://github.com/playwright-community/playwright-go).
-- Alternate engine: [chromedp](https://github.com/chromedp/chromedp).
 
 ## License
 
